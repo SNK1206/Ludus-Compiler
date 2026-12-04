@@ -1,0 +1,4 @@
+# Reglas globales de Ludus-DSL para asistentes de IA
+- No usar `re` en `src/ludus/lexer/`. Mantener el AFD de 13 estados (`q0`..`q12`).
+- Mantener nodos AST inmutables (`frozen=True`).
+- Respetar tipado estricto de Python 3.11+ y códigos de error (`L001`, `L201`, `S001`, `SEM001`..).

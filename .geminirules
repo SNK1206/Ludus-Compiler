@@ -1,0 +1,3 @@
+# Contexto global para Gemini en Ludus-DSL
+- Lenguaje: Ludus-DSL (`.lud`), compilador e intérprete 2D en Python.
+- Lexer AFD manual sin `re` (`q0`..`q12`), Parser Descendente Recursivo, Analizador Semántico con Tabla de Símbolos por Actor y Runtime 2D con Pygame-CE / HeadlessRenderer.
