@@ -1,0 +1,25 @@
+// Archivo de prueba negativo con múltiples errores sintácticos para Modo Pánico
+
+actor Jugador {
+    // Error 1: falta ':' antes del tipo (S001)
+    propiedad vidas entero = 3;
+
+    // Error 2: falta ';' al final de la propiedad (S001)
+    propiedad puntaje : entero = 0
+
+    regla al_presionar(TECLA_ESPACIO) {
+        // Error 3: sentencia inesperada (S007)
+        = 10;
+        mover(5, 0);
+    }
+
+    // Error 4: propiedad declarada después de una regla (S009)
+    propiedad gravedad : real = 9.81;
+}
+
+actor Enemigo {
+    // Error 5: parámetro de evento inválido (S005)
+    regla al_presionar(123) {
+        mover(-2, 0);
+    }
+}

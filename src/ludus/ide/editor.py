@@ -128,14 +128,17 @@ class CodeEditor(tk.Frame):
         self.text.tag_remove("selected_token", "1.0", "end")
 
     def highlight_error_line(self, line: int) -> None:
-        """Subraya en rojo la línea exacta donde ocurrió un error léxico o sintáctico."""
+        """Subraya en rojo la línea exacta donde ocurrió un error."""
+        self.highlight_error_lines([line])
+
+    def highlight_error_lines(self, lines: list[int]) -> None:
+        """Subraya en rojo todas las líneas afectadas por diagnósticos."""
         self.text.tag_remove("error_line", "1.0", "end")
-        if line <= 0:
-            return
-        start = f"{line}.0"
-        end = f"{line}.end"
-        self.text.tag_add("error_line", start, end)
-        self.text.see(start)
+        valid_lines = sorted({ln for ln in lines if ln > 0})
+        for ln in valid_lines:
+            self.text.tag_add("error_line", f"{ln}.0", f"{ln}.end")
+        if valid_lines:
+            self.text.see(f"{valid_lines[0]}.0")
 
     def highlight_token(self, token: Token) -> None:
         """Resalta el lexema correspondiente al token seleccionado en el inspector."""

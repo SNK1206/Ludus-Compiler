@@ -1,4 +1,4 @@
-"""Analizador Sintáctico Descendente Recursivo para Ludus-DSL."""
+"""Analizador Sintáctico Descendente Recursivo con soporte de recuperación en Modo Pánico."""
 
 from ludus.core.errors import SyntaxErrorLudus
 from ludus.core.tokens import Token, TokenType
@@ -29,6 +29,8 @@ class Parser:
     def __init__(self, tokens: list[Token]) -> None:
         self.tokens = tokens
         self.pos = 0
+        self.errors: list[SyntaxErrorLudus] = []
+        self._recovering = False
 
     def _current(self) -> Token:
         if self.pos >= len(self.tokens):
@@ -55,8 +57,26 @@ class Parser:
             raise SyntaxErrorLudus("S001", detail, tok.line, tok.column)
         return self._advance()
 
+    def _synchronize(self) -> None:
+        """Modo Pánico: avanza hasta encontrar un punto de sincronización seguro.
+
+        Puntos de recuperación: ';', '}', 'propiedad', 'regla', 'actor' y EOF.
+        """
+        while not self._match(TokenType.EOF):
+            tok = self._current()
+            if tok.type == TokenType.DELIM_SEP and tok.lexeme == ";":
+                self._advance()
+                return
+            if tok.type == TokenType.DELIM_LLAVE and tok.lexeme == "}":
+                return
+            if tok.type in (TokenType.KW_PROPIEDAD, TokenType.KW_REGLA, TokenType.KW_ACTOR):
+                return
+            self._advance()
+
     def parse(self) -> ProgramNode:
-        """Regla inicial: `Programa -> Actor+`."""
+        """Regla inicial: `Programa -> Actor+` (detiene en el primer error)."""
+        self._recovering = False
+        self.errors = []
         first = self._current()
         actors: list[ActorNode] = []
         while not self._match(TokenType.EOF):
@@ -69,6 +89,37 @@ class Parser:
                 first.column,
             )
         return ProgramNode(line=first.line, column=first.column, actors=tuple(actors))
+
+    def parse_with_recovery(self) -> tuple[ProgramNode | None, list[SyntaxErrorLudus]]:
+        """Ejecuta el análisis sintáctico recopilando múltiples errores en Modo Pánico."""
+        self._recovering = True
+        self.errors = []
+        self.pos = 0
+        first = self._current()
+        actors: list[ActorNode] = []
+
+        while not self._match(TokenType.EOF):
+            try:
+                actors.append(self._parse_actor())
+            except SyntaxErrorLudus as exc:
+                self.errors.append(exc)
+                self._synchronize()
+                if self._match(TokenType.DELIM_LLAVE, "}"):
+                    self._advance()
+
+        if not actors and not self.errors:
+            self.errors.append(
+                SyntaxErrorLudus(
+                    "S002",
+                    "El programa debe declarar al menos un 'actor'.",
+                    first.line,
+                    first.column,
+                )
+            )
+
+        if self.errors:
+            return (None, list(self.errors))
+        return (ProgramNode(line=first.line, column=first.column, actors=tuple(actors)), [])
 
     def _parse_actor(self) -> ActorNode:
         """`Actor -> 'actor' ID '{' Propiedad* Regla* '}'`."""
@@ -87,20 +138,45 @@ class Parser:
                     kw.line,
                     kw.column,
                 )
-            if self._match(TokenType.KW_PROPIEDAD):
-                properties.append(self._parse_propiedad())
-            elif self._match(TokenType.KW_REGLA):
-                rules.append(self._parse_regla())
-            else:
-                tok = self._current()
-                raise SyntaxErrorLudus(
-                    "S004",
-                    f"Se esperaba 'propiedad' o 'regla' dentro del actor, no {tok.lexeme!r}.",
-                    tok.line,
-                    tok.column,
-                )
+            try:
+                if self._match(TokenType.KW_PROPIEDAD):
+                    if rules:
+                        tok = self._advance()
+                        raise SyntaxErrorLudus(
+                            "S009",
+                            "Las propiedades deben declararse antes de las reglas del actor.",
+                            tok.line,
+                            tok.column,
+                        )
+                    properties.append(self._parse_propiedad())
+                elif self._match(TokenType.KW_REGLA):
+                    rules.append(self._parse_regla())
+                else:
+                    tok = self._current()
+                    raise SyntaxErrorLudus(
+                        "S004",
+                        f"Se esperaba 'propiedad' o 'regla' dentro del actor, no {tok.lexeme!r}.",
+                        tok.line,
+                        tok.column,
+                    )
+            except SyntaxErrorLudus as exc:
+                if not self._recovering:
+                    raise
+                self.errors.append(exc)
+                self._synchronize()
+                if self._match(TokenType.KW_ACTOR):
+                    break
 
-        self._expect(TokenType.DELIM_LLAVE, "}")
+        if self._match(TokenType.DELIM_LLAVE, "}"):
+            self._advance()
+        elif not self._recovering:
+            raise SyntaxErrorLudus(
+                "S003",
+                f"Bloque del actor '{name_tok.lexeme}' sin cerrar con '}}'.",
+                kw.line,
+                kw.column,
+            )
+
         return ActorNode(
             line=kw.line,
             column=kw.column,
@@ -145,8 +221,15 @@ class Parser:
         if self._match(TokenType.DELIM_PAREN, "("):
             self._advance()
             if not self._match(TokenType.DELIM_PAREN, ")"):
-                arg_tok = self._expect(TokenType.ID, msg="Se esperaba un identificador de evento.")
-                event_arg = arg_tok.lexeme
+                if not self._match(TokenType.ID):
+                    tok = self._current()
+                    raise SyntaxErrorLudus(
+                        "S005",
+                        f"Parámetro de evento inválido: {tok.lexeme!r}.",
+                        tok.line,
+                        tok.column,
+                    )
+                event_arg = self._advance().lexeme
             self._expect(TokenType.DELIM_PAREN, ")")
 
         body = self._parse_block()
@@ -170,7 +253,28 @@ class Parser:
                     open_brace.line,
                     open_brace.column,
                 )
-            stmts.append(self._parse_stmt())
+            if self._recovering and self._current().type in (
+                TokenType.KW_REGLA,
+                TokenType.KW_ACTOR,
+            ):
+                raise SyntaxErrorLudus(
+                    "S006",
+                    "Falta '}' de cierre antes de la siguiente declaración.",
+                    self._current().line,
+                    self._current().column,
+                )
+            try:
+                stmts.append(self._parse_stmt())
+            except SyntaxErrorLudus as exc:
+                if not self._recovering:
+                    raise
+                self.errors.append(exc)
+                self._synchronize()
+                if self._match(TokenType.DELIM_LLAVE, "}"):
+                    break
+                if self._current().type in (TokenType.KW_REGLA, TokenType.KW_ACTOR):
+                    return tuple(stmts)
+
         self._expect(TokenType.DELIM_LLAVE, "}")
         return tuple(stmts)
 
@@ -330,3 +434,8 @@ class Parser:
 def parse(tokens: list[Token]) -> ProgramNode:
     """Función auxiliar para construir el AST a partir de una lista de tokens."""
     return Parser(tokens).parse()
+
+
+def parse_with_recovery(tokens: list[Token]) -> tuple[ProgramNode | None, list[SyntaxErrorLudus]]:
+    """Función auxiliar para analizar tokens recopilando múltiples errores sintácticos."""
+    return Parser(tokens).parse_with_recovery()

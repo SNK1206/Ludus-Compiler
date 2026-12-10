@@ -13,7 +13,7 @@ from ludus.parser.ast_nodes import (
     CondicionalNode,
     ProgramNode,
 )
-from ludus.parser.parser import parse
+from ludus.parser.parser import parse, parse_with_recovery
 
 
 class TestParser(unittest.TestCase):
@@ -103,3 +103,20 @@ class TestParser(unittest.TestCase):
         with self.assertRaises(SyntaxErrorLudus) as ctx:
             parse(tokenize(""))
         self.assertEqual(ctx.exception.code, "S002")
+
+    def test_parse_with_recovery_reports_multiple_errors(self) -> None:
+        path = Path(__file__).resolve().parents[1] / "examples" / "errores_sintacticos.lud"
+        program, errors = parse_with_recovery(tokenize(path.read_text(encoding="utf-8")))
+        self.assertIsNone(program)
+        self.assertGreaterEqual(len(errors), 4)
+        codes = {e.code for e in errors}
+        self.assertIn("S001", codes)
+        self.assertIn("S007", codes)
+        self.assertIn("S009", codes)
+        self.assertIn("S005", codes)
+
+    def test_parse_with_recovery_valid_program(self) -> None:
+        path = Path(__file__).resolve().parents[1] / "examples" / "juego_plataforma.lud"
+        program, errors = parse_with_recovery(tokenize(path.read_text(encoding="utf-8")))
+        self.assertEqual(errors, [])
+        self.assertIsNotNone(program)

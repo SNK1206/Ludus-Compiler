@@ -16,7 +16,7 @@ from ludus.parser.ast_nodes import (
     StmtNode,
     UnaryOpNode,
 )
-from ludus.parser.parser import Parser, parse
+from ludus.parser.parser import Parser, parse, parse_with_recovery
 
 __all__ = [
     "ASTNode",
@@ -35,4 +35,5 @@ __all__ = [
     "StmtNode",
     "UnaryOpNode",
     "parse",
+    "parse_with_recovery",
 ]

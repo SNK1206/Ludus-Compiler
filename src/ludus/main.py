@@ -1,4 +1,4 @@
-"""Punto de entrada CLI de Ludus-DSL (`ludus lex` y `ludus ast`)."""
+"""Punto de entrada CLI de Ludus-DSL (`lex`, `ast`, `symbols`, `check`, `gui`)."""
 
 import argparse
 import sys
@@ -13,7 +13,8 @@ from ludus.parser.ast_nodes import (
     CondicionalNode,
     ProgramNode,
 )
-from ludus.parser.parser import parse
+from ludus.parser.parser import parse, parse_with_recovery
+from ludus.semantic.analyzer import analyze
 
 
 def _read_source(file_path: Path) -> str:
@@ -77,6 +78,64 @@ def cmd_ast(file_path: Path) -> None:
     print(_format_ast(program))
 
 
+def cmd_symbols(file_path: Path) -> None:
+    """Construye e imprime la Tabla de Símbolos (actores, propiedades, tipos y ubicación)."""
+    source = _read_source(file_path)
+    tokens = tokenize(source)
+    program = parse(tokens)
+    symbol_table = analyze(program)
+
+    try:
+        from rich.console import Console
+        from rich.table import Table
+
+        table = Table(title=f"Tabla de Símbolos: {file_path.name}")
+        table.add_column("Actor", style="cyan")
+        table.add_column("Propiedad", style="green")
+        table.add_column("Tipo", style="yellow")
+        table.add_column("Valor Inicial")
+        table.add_column("Ubicación", justify="right")
+        for actor_name, scope in symbol_table.actors.items():
+            if not scope.properties:
+                table.add_row(actor_name, "-", "-", "-", f"L{scope.line}:C{scope.column}")
+                continue
+            for prop in scope.properties.values():
+                table.add_row(
+                    actor_name,
+                    prop.name,
+                    prop.data_type,
+                    repr(prop.initial_value),
+                    f"L{prop.line}:C{prop.column}",
+                )
+        Console().print(table)
+    except ImportError:
+        for actor_name, scope in symbol_table.actors.items():
+            print(f"Actor {actor_name} (L{scope.line}:C{scope.column}):")
+            for prop in scope.properties.values():
+                print(
+                    f"  - {prop.name}: {prop.data_type} = {prop.initial_value!r} "
+                    f"(L{prop.line}:C{prop.column})"
+                )
+
+
+def cmd_check(file_path: Path) -> None:
+    """Ejecuta lexer, parser con recuperación y análisis semántico."""
+    source = _read_source(file_path)
+    tokens = tokenize(source)
+    program, syntax_errors = parse_with_recovery(tokens)
+    if syntax_errors or program is None:
+        for err in syntax_errors:
+            print(f"Error sintáctico: {err}", file=sys.stderr)
+        raise SystemExit(1)
+
+    symbol_table = analyze(program)
+    total_props = sum(len(scope.properties) for scope in symbol_table.actors.values())
+    print(
+        f"Verificación exitosa: {len(symbol_table.actors)} actor(es) y "
+        f"{total_props} propiedad(es) válidas."
+    )
+
+
 def cmd_gui(file_path: Path | None = None) -> None:
     """Abre el IDE de escritorio nativo de Ludus-DSL."""
     from ludus.ide.app import launch_ide
@@ -86,11 +145,11 @@ def cmd_gui(file_path: Path | None = None) -> None:
 
 def _run_with_argparse(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="ludus", description="Analizador léxico y sintáctico de Ludus-DSL"
+        prog="ludus", description="Compilador Front-End de Ludus-DSL"
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    for name in ("lex", "ast"):
+    for name in ("lex", "ast", "symbols", "check"):
         p = sub.add_parser(name)
         p.add_argument("file", type=Path)
 
@@ -103,6 +162,10 @@ def _run_with_argparse(argv: list[str] | None = None) -> int:
             cmd_lex(args.file)
         elif args.command == "ast":
             cmd_ast(args.file)
+        elif args.command == "symbols":
+            cmd_symbols(args.file)
+        elif args.command == "check":
+            cmd_check(args.file)
         elif args.command == "gui":
             cmd_gui(args.file)
     except LudusError as exc:
@@ -116,7 +179,7 @@ def app() -> None:
     try:
         import typer
 
-        cli = typer.Typer(help="Ludus-DSL: Analizador léxico, sintáctico e IDE de escritorio.")
+        cli = typer.Typer(help="Ludus-DSL: Front-End del compilador e IDE de escritorio.")
 
         @cli.command("lex")
         def _lex(file: Path) -> None:
@@ -130,6 +193,22 @@ def app() -> None:
         def _ast(file: Path) -> None:
             try:
                 cmd_ast(file)
+            except LudusError as exc:
+                typer.echo(f"Error de compilación: {exc}", err=True)
+                raise typer.Exit(code=1) from exc
+
+        @cli.command("symbols")
+        def _symbols(file: Path) -> None:
+            try:
+                cmd_symbols(file)
+            except LudusError as exc:
+                typer.echo(f"Error de compilación: {exc}", err=True)
+                raise typer.Exit(code=1) from exc
+
+        @cli.command("check")
+        def _check(file: Path) -> None:
+            try:
+                cmd_check(file)
             except LudusError as exc:
                 typer.echo(f"Error de compilación: {exc}", err=True)
                 raise typer.Exit(code=1) from exc

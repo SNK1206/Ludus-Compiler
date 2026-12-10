@@ -5,13 +5,15 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 from typing import Any
 
-from ludus.core.errors import LexicalError, SyntaxErrorLudus
+from ludus.core.errors import LexicalError, SemanticError
 from ludus.ide.ast_panel import ASTPanel
 from ludus.ide.console_panel import ConsolePanel
 from ludus.ide.editor import CodeEditor
 from ludus.ide.lexer_panel import LexerPanel
+from ludus.ide.symbol_panel import SymbolPanel
 from ludus.lexer.scanner import tokenize_with_trace
-from ludus.parser.parser import parse
+from ludus.parser.parser import parse_with_recovery
+from ludus.semantic.analyzer import analyze
 
 
 def _find_examples_dir() -> Path:
@@ -181,12 +183,14 @@ class LudusIDE:
         self.editor.pack(fill="both", expand=True)
         paned.add(editor_container, weight=3)
 
-        # Derecha: Pestañas Tokens & AFD / AST
+        # Derecha: Pestañas Tokens & AFD / AST / Tabla de Símbolos
         self.notebook = ttk.Notebook(paned)
         self.lexer_panel = LexerPanel(self.notebook, on_token_selected=self.editor.highlight_token)
         self.ast_panel = ASTPanel(self.notebook)
+        self.symbol_panel = SymbolPanel(self.notebook)
         self.notebook.add(self.lexer_panel, text="Tokens & AFD")
         self.notebook.add(self.ast_panel, text="AST")
+        self.notebook.add(self.symbol_panel, text="Tabla de Símbolos")
         paned.add(self.notebook, weight=2)
 
     def _build_console(self) -> None:
@@ -243,14 +247,15 @@ class LudusIDE:
             messagebox.showerror("Error al guardar", str(exc))
 
     def clear_results(self) -> None:
-        """Limpia los paneles de tokens, AST, consola y marcas de error."""
+        """Limpia los paneles de tokens, AST, tabla de símbolos, consola y marcas."""
         self.editor.clear_diagnostics()
         self.lexer_panel.clear()
         self.ast_panel.clear()
+        self.symbol_panel.clear()
         self.console.clear()
 
     def analyze_code(self) -> None:
-        """Ejecuta el análisis léxico (con traza AFD) y sintáctico (AST)."""
+        """Ejecuta análisis léxico, sintáctico con recuperación y semántico."""
         self.clear_results()
         source = self.editor.get_source()
         self.editor.highlight_syntax()
@@ -266,20 +271,32 @@ class LudusIDE:
         tokens = [t.token for t in traces]
         token_count = max(0, len(tokens) - 1)  # sin contar EOF
 
-        try:
-            program = parse(tokens)
-        except SyntaxErrorLudus as exc:
-            self.editor.highlight_error_line(exc.line)
+        program, syntax_errors = parse_with_recovery(tokens)
+        if syntax_errors or program is None:
+            self.editor.highlight_error_lines([err.line for err in syntax_errors])
             self.console.log_success(f"Análisis Léxico: {token_count} tokens reconocidos.")
-            self.console.log_error(str(exc))
+            for err in syntax_errors:
+                self.console.log_error(str(err))
             return
 
         self.ast_panel.set_ast(program)
+        try:
+            symbol_table = analyze(program)
+        except SemanticError as exc:
+            self.editor.highlight_error_line(exc.line)
+            self.console.log_success(
+                f"Análisis Léxico: {token_count} tokens | Análisis Sintáctico: AST válido."
+            )
+            self.console.log_error(str(exc))
+            return
+
+        self.symbol_panel.set_symbol_table(symbol_table)
         total_rules = sum(len(a.rules) for a in program.actors)
+        total_props = sum(len(s.properties) for s in symbol_table.actors.values())
         self.console.log_success(
-            f"Análisis Léxico: {token_count} tokens reconocidos | "
-            f"Análisis Sintáctico: AST válido ({len(program.actors)} actor/es, "
-            f"{total_rules} regla/s)."
+            f"Léxico: {token_count} tokens | Sintáctico: AST válido "
+            f"({len(program.actors)} actor/es, {total_rules} regla/s) | "
+            f"Semántico: {total_props} propiedad/es verificadas."
         )
 
     def run(self) -> None:
