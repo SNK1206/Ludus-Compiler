@@ -47,26 +47,35 @@ uv sync --extra dev --extra gui
 
 ## Uso (CLI e IDE)
 
+| Comando | Qué hace |
+| :--- | :--- |
+| `uv run ludus lex <archivo.lud>` | Ejecuta el AFD (`q0`–`q12`) e imprime la tabla de tokens con línea, columna, tipo y lexema. |
+| `uv run ludus ast <archivo.lud>` | Ejecuta léxico + parser descendente recursivo e imprime el Árbol de Sintaxis Abstracta (AST). |
+| `uv run ludus symbols <archivo.lud>` | Construye e imprime la Tabla de Símbolos (actores, propiedades, tipos, valor inicial y ubicación). |
+| `uv run ludus check <archivo.lud>` | Ejecuta todo el *Front-End*: léxico, parser en Modo Pánico (reportando múltiples errores) y análisis semántico. |
+| `uv run ludus gui [archivo.lud]` | Abre el IDE de escritorio nativo (opcionalmente precargando un archivo `.lud`). |
+| `uv run ludus --help` | Muestra la ayuda general de la CLI (también disponible por subcomando, ej. `ludus check --help`). |
+
+Ejemplos:
+
 ```bash
-# Análisis léxico (tabla de tokens)
 uv run ludus lex examples/juego_plataforma.lud
-
-# Análisis sintáctico (Árbol de Sintaxis Abstracta)
 uv run ludus ast examples/juego_plataforma.lud
-
-# Tabla de símbolos (actores, propiedades, tipos y ubicación)
 uv run ludus symbols examples/juego_plataforma.lud
-
-# Verificación completa (léxico + sintáctico con recuperación + semántico)
 uv run ludus check examples/juego_plataforma.lud
 uv run ludus check examples/errores_sintacticos.lud
-
-# Abrir el IDE de escritorio nativo
-uv run ludus gui
 uv run ludus gui examples/juego_plataforma.lud
 ```
 
 ## Pruebas y calidad
+
+| Comando | Qué hace |
+| :--- | :--- |
+| `uv run pytest` | Ejecuta todas las pruebas automatizadas en `tests/` (léxico, parser/recuperación, tabla de símbolos, semántico y CLI). |
+| `uv run pytest --cov=ludus --cov-report=term-missing` | Ejecuta las pruebas mostrando el porcentaje de cobertura y las líneas no cubiertas en `src/ludus/`. |
+| `uv run ruff check src tests` | Analiza el código con el linter para detectar errores de estilo, variables o imports sin usar. |
+| `uv run ruff check --fix src tests` | Corrige automáticamente los problemas de estilo e imports que admite Ruff. |
+| `uv run mypy src` | Verifica los *type hints* en modo estricto (`strict = true`) para atrapar inconsistencias de tipos antes de ejecutar. |
 
 ```bash
 uv run pytest
