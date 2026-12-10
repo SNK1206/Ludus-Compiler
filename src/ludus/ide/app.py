@@ -5,7 +5,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 from typing import Any
 
-from ludus.core.errors import LexicalError, SemanticError
+from ludus.core.errors import LexicalError
 from ludus.ide.ast_panel import ASTPanel
 from ludus.ide.console_panel import ConsolePanel
 from ludus.ide.editor import CodeEditor
@@ -13,7 +13,6 @@ from ludus.ide.lexer_panel import LexerPanel
 from ludus.ide.symbol_panel import SymbolPanel
 from ludus.lexer.scanner import tokenize_with_trace
 from ludus.parser.parser import parse_with_recovery
-from ludus.semantic.analyzer import analyze
 
 
 def _find_examples_dir() -> Path:
@@ -255,7 +254,7 @@ class LudusIDE:
         self.console.clear()
 
     def analyze_code(self) -> None:
-        """Ejecuta análisis léxico, sintáctico con recuperación y semántico."""
+        """Ejecuta análisis léxico (AFD), sintáctico (Modo Pánico) y llena Tabla de Símbolos."""
         self.clear_results()
         source = self.editor.get_source()
         self.editor.highlight_syntax()
@@ -280,23 +279,12 @@ class LudusIDE:
             return
 
         self.ast_panel.set_ast(program)
-        try:
-            symbol_table = analyze(program)
-        except SemanticError as exc:
-            self.editor.highlight_error_line(exc.line)
-            self.console.log_success(
-                f"Análisis Léxico: {token_count} tokens | Análisis Sintáctico: AST válido."
-            )
-            self.console.log_error(str(exc))
-            return
-
-        self.symbol_panel.set_symbol_table(symbol_table)
+        self.symbol_panel.set_program(program)
         total_rules = sum(len(a.rules) for a in program.actors)
-        total_props = sum(len(s.properties) for s in symbol_table.actors.values())
         self.console.log_success(
-            f"Léxico: {token_count} tokens | Sintáctico: AST válido "
-            f"({len(program.actors)} actor/es, {total_rules} regla/s) | "
-            f"Semántico: {total_props} propiedad/es verificadas."
+            f"Análisis Léxico: {token_count} tokens reconocidos | "
+            f"Análisis Sintáctico: AST válido ({len(program.actors)} actor/es, "
+            f"{total_rules} regla/s)."
         )
 
     def run(self) -> None:

@@ -47,7 +47,7 @@ class ASTPanel(tk.Frame):
 
     def _insert_actor(self, parent: str, actor: ActorNode) -> None:
         actor_id = self.tree.insert(
-            parent, "end", text=f"ActorNode({actor.name}) [L{actor.line}]", open=True
+            parent, "end", text=f"ActorNode({actor.name}) [L{actor.line}]", open=False
         )
         for prop in actor.properties:
             self._insert_propiedad(actor_id, prop)
@@ -66,7 +66,7 @@ class ASTPanel(tk.Frame):
     def _insert_regla(self, parent: str, rule: ReglaNode) -> None:
         arg = f"({rule.event_arg})" if rule.event_arg else ""
         rule_id = self.tree.insert(
-            parent, "end", text=f"ReglaNode({rule.event_name}{arg}) [L{rule.line}]", open=True
+            parent, "end", text=f"ReglaNode({rule.event_name}{arg}) [L{rule.line}]", open=False
         )
         for stmt in rule.body:
             self._insert_stmt(rule_id, stmt)
@@ -74,7 +74,10 @@ class ASTPanel(tk.Frame):
     def _insert_stmt(self, parent: str, stmt: StmtNode) -> None:
         if isinstance(stmt, AsignacionNode):
             node_id = self.tree.insert(
-                parent, "end", text=f"AsignacionNode({stmt.target} = ...) [L{stmt.line}]", open=True
+                parent,
+                "end",
+                text=f"AsignacionNode({stmt.target} = ...) [L{stmt.line}]",
+                open=False,
             )
             self._insert_expr(node_id, stmt.value)
         elif isinstance(stmt, AccionNode):
@@ -82,21 +85,21 @@ class ASTPanel(tk.Frame):
                 parent,
                 "end",
                 text=f"AccionNode({stmt.action_name}, {len(stmt.args)} args) [L{stmt.line}]",
-                open=True,
+                open=False,
             )
             for idx, arg in enumerate(stmt.args, start=1):
                 self._insert_expr(node_id, arg, prefix=f"arg{idx}: ")
         elif isinstance(stmt, CondicionalNode):
             node_id = self.tree.insert(
-                parent, "end", text=f"CondicionalNode(si) [L{stmt.line}]", open=True
+                parent, "end", text=f"CondicionalNode(si) [L{stmt.line}]", open=False
             )
-            cond_id = self.tree.insert(node_id, "end", text="condición", open=True)
+            cond_id = self.tree.insert(node_id, "end", text="condición", open=False)
             self._insert_expr(cond_id, stmt.condition)
-            then_id = self.tree.insert(node_id, "end", text="entonces", open=True)
+            then_id = self.tree.insert(node_id, "end", text="entonces", open=False)
             for sub in stmt.then_body:
                 self._insert_stmt(then_id, sub)
             if stmt.else_body:
-                else_id = self.tree.insert(node_id, "end", text="sino", open=True)
+                else_id = self.tree.insert(node_id, "end", text="sino", open=False)
                 for sub in stmt.else_body:
                     self._insert_stmt(else_id, sub)
 
@@ -111,12 +114,12 @@ class ASTPanel(tk.Frame):
             self.tree.insert(parent, "end", text=f"{prefix}IdentifierNode({expr.name})")
         elif isinstance(expr, UnaryOpNode):
             node_id = self.tree.insert(
-                parent, "end", text=f"{prefix}UnaryOpNode({expr.op!r})", open=True
+                parent, "end", text=f"{prefix}UnaryOpNode({expr.op!r})", open=False
             )
             self._insert_expr(node_id, expr.operand)
         elif isinstance(expr, BinOpNode):
             node_id = self.tree.insert(
-                parent, "end", text=f"{prefix}BinOpNode({expr.op!r})", open=True
+                parent, "end", text=f"{prefix}BinOpNode({expr.op!r})", open=False
             )
             self._insert_expr(node_id, expr.left, prefix="izq: ")
             self._insert_expr(node_id, expr.right, prefix="der: ")
