@@ -79,8 +79,8 @@ Las líneas verticales muestran el flujo secuencial entre fases del *Front-End* 
 ### 3. Análisis semántico
 
 - **Implementación:** `src/ludus/semantic/` (`analyzer.py`) basado en `ASTVisitor`.
-- **Qué hace:** recorre el AST en dos pasadas para registrar actores/propiedades en la `SymbolTable` y validar tipos (`entero`, `real`, `booleano`, con promoción `entero -> real`), condiciones booleanas en `si (...)`, referencias a actores y argumentos de acciones del sistema.
-- **Uso:** `ludus check examples/juego_plataforma.lud` ejecuta léxico, sintaxis con recuperación y análisis semántico.
+- **Qué hace:** recorre el AST en dos pasadas para registrar actores/propiedades en la `SymbolTable` y validar tipos (`entero`, `real`, `booleano`, con promoción `entero -> real`), condiciones booleanas en `si (...)`, referencias a actores, división por cero constante y argumentos de acciones del sistema. Incluye `analyze_with_recovery()` para recopilar múltiples errores semánticos.
+- **Uso:** `ludus check examples/juego_plataforma.lud` ejecuta léxico, sintaxis con recuperación y análisis semántico con recuperación. En el IDE (`ludus gui`), el simulador 2D solo se carga si el análisis semántico aprueba.
 
 ## Fases de síntesis (Middle-End y Back-End)
 
@@ -100,4 +100,4 @@ Las líneas verticales muestran el flujo secuencial entre fases del *Front-End* 
 
 ### Manejo de errores
 
-`src/ludus/core/errors.py` define `LudusError`, `LexicalError` (`L001`–`L203`), `SyntaxErrorLudus` (`S001`–`S009`) y `SemanticError` (`SEM001`–`SEM009`). En el análisis sintáctico, `parse_with_recovery()` recopila múltiples diagnósticos en una sola pasada y el IDE marca todas las líneas afectadas.
+`src/ludus/core/errors.py` define `LudusError`, `LexicalError` (`L001`–`L203`), `SyntaxErrorLudus` (`S001`–`S009`) y `SemanticError` (`SEM001`–`SEM009`). Tanto `parse_with_recovery()` (Modo Pánico) como `analyze_with_recovery()` recopilan múltiples diagnósticos en una sola pasada y el IDE marca todas las líneas afectadas. Los errores léxicos detienen el flujo antes del parser para evitar cascadas falsas.

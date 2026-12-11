@@ -18,7 +18,11 @@ from ludus.ide.ast_panel import ASTPanel  # noqa: E402
 from ludus.ide.console_panel import ConsolePanel  # noqa: E402
 from ludus.ide.editor import CodeEditor  # noqa: E402
 from ludus.ide.lexer_panel import LexerPanel  # noqa: E402
-from ludus.ide.simulator_panel import SimulatorPanel  # noqa: E402
+from ludus.ide.reference_dialogs import (  # noqa: E402
+    show_doc_viewer,
+    show_error_catalog,
+    show_symbol_reference,
+)
 from ludus.ide.symbol_panel import SymbolPanel  # noqa: E402
 from ludus.lexer.scanner import tokenize_with_trace  # noqa: E402
 from ludus.parser.parser import parse_with_recovery  # noqa: E402
@@ -94,7 +98,7 @@ class LudusIDE:
     def __init__(self, initial_file: Path | None = None) -> None:
         self.root = _create_root_window()
         self.root.title(
-            "Ludus-DSL IDE — Inspector Léxico (AFD), Sintáctico (AST) y Vista Previa 2D"
+            "Ludus-DSL IDE — Inspector Léxico (AFD), Sintáctico (AST) y Tabla de Símbolos"
         )
         self.root.geometry("1260x760")
         self.root.minsize(920, 560)
@@ -164,7 +168,7 @@ class LudusIDE:
         analyze_btn_style = dict(btn_style, bg="#a6e3a1", fg="#11111b", activebackground="#94e2d5")
         tk.Button(
             toolbar,
-            text="▶ Analizar y Ejecutar (F5)",
+            text="▶ Analizar (F5)",
             command=self.analyze_code,
             **analyze_btn_style,
         ).pack(side="left", padx=(0, 6))
@@ -177,6 +181,26 @@ class LudusIDE:
             toolbar, text="Sin archivo", bg="#181825", fg="#6c7086", font=("Sans", 9)
         )
         self._status_label.pack(side="right", padx=6)
+
+        ref_btn = dict(btn_style, bg="#26283a", fg="#bac2de")
+        tk.Button(
+            toolbar,
+            text="Gramática BNF",
+            command=self._open_grammar_doc,
+            **ref_btn,
+        ).pack(side="right", padx=(0, 4))
+        tk.Button(
+            toolbar,
+            text="Tokens/AFD",
+            command=lambda: show_symbol_reference(self.root),
+            **ref_btn,
+        ).pack(side="right", padx=(0, 4))
+        tk.Button(
+            toolbar,
+            text="Errores",
+            command=lambda: show_error_catalog(self.root),
+            **ref_btn,
+        ).pack(side="right", padx=(0, 4))
 
     def _build_main_workspace(self) -> None:
         paned = ttk.PanedWindow(self.root, orient="horizontal")
@@ -196,21 +220,27 @@ class LudusIDE:
         self.editor.pack(fill="both", expand=True)
         paned.add(editor_container, weight=3)
 
-        # Derecha: Pestañas Tokens & AFD / AST / Tabla de Símbolos / Vista Previa 2D
+        # Derecha: Pestañas Tokens & AFD / AST / Tabla de Símbolos
         self.notebook = ttk.Notebook(paned)
         self.lexer_panel = LexerPanel(self.notebook, on_token_selected=self.editor.highlight_token)
         self.ast_panel = ASTPanel(self.notebook)
         self.symbol_panel = SymbolPanel(self.notebook)
-        self.simulator_panel = SimulatorPanel(self.notebook)
         self.notebook.add(self.lexer_panel, text="Tokens & AFD")
         self.notebook.add(self.ast_panel, text="AST")
         self.notebook.add(self.symbol_panel, text="Tabla de Símbolos")
-        self.notebook.add(self.simulator_panel, text="Vista Previa 2D")
-        paned.add(self.notebook, weight=3)
+        paned.add(self.notebook, weight=2)
 
     def _build_console(self) -> None:
         self.console = ConsolePanel(self.root)
         self.console.pack(side="bottom", fill="x", padx=6, pady=(0, 6))
+
+    def _open_grammar_doc(self) -> None:
+        docs_dir = self.examples_dir.parent / "docs"
+        show_doc_viewer(
+            self.root,
+            docs_dir / "gramatica_bnf.md",
+            "Gramática Formal LL(1) — Ludus-DSL",
+        )
 
     def _list_example_names(self) -> list[str]:
         if not self.examples_dir.is_dir():
@@ -262,16 +292,15 @@ class LudusIDE:
             messagebox.showerror("Error al guardar", str(exc))
 
     def clear_results(self) -> None:
-        """Limpia los paneles de tokens, AST, símbolos, simulador, consola y marcas."""
+        """Limpia los paneles de tokens, AST, tabla de símbolos, consola y marcas."""
         self.editor.clear_diagnostics()
         self.lexer_panel.clear()
         self.ast_panel.clear()
         self.symbol_panel.clear()
-        self.simulator_panel.clear()
         self.console.clear()
 
     def analyze_code(self) -> None:
-        """Ejecuta análisis léxico, sintáctico (Modo Pánico), símbolos y vista previa 2D."""
+        """Ejecuta análisis léxico (AFD), sintáctico (Modo Pánico) y llena Tabla de Símbolos."""
         self.clear_results()
         source = self.editor.get_source()
         self.editor.highlight_syntax()
@@ -297,12 +326,10 @@ class LudusIDE:
 
         self.ast_panel.set_ast(program)
         self.symbol_panel.set_program(program)
-        self.simulator_panel.load_program(program, auto_start=True)
         total_rules = sum(len(a.rules) for a in program.actors)
         self.console.log_success(
-            f"Análisis Léxico: {token_count} tokens reconocidos | "
-            f"Análisis Sintáctico: AST válido ({len(program.actors)} actor/es, "
-            f"{total_rules} regla/s) | Simulador 2D listo."
+            f"Léxico: {token_count} tokens reconocidos | "
+            f"Sintáctico: AST válido ({len(program.actors)} actor/es, {total_rules} regla/s)."
         )
 
     def run(self) -> None:

@@ -14,6 +14,7 @@ from ludus.parser.ast_nodes import (
     ProgramNode,
     PropiedadNode,
     ReglaNode,
+    StmtNode,
     UnaryOpNode,
 )
 from ludus.parser.visitor import ASTVisitor
@@ -35,9 +36,14 @@ class SemanticAnalyzer(ASTVisitor[str]):
         self.symbol_table = SymbolTable()
         self._current_scope: ActorScope | None = None
         self._spawned_actors: set[str] = set()
+        self.errors: list[SemanticError] = []
 
     def analyze(self, program: ProgramNode) -> SymbolTable:
-        """Ejecuta dos pasadas: registro de símbolos y validación semántica."""
+        """Ejecuta dos pasadas deteniéndose en el primer SemanticError."""
+        self.symbol_table = SymbolTable()
+        self._spawned_actors = set()
+        self.errors = []
+
         # Pasada 1: Registrar actores, propiedades y entidades creadas dinámicamente
         for actor in program.actors:
             scope = self.symbol_table.define_actor(actor.name, actor.line, actor.column)
@@ -58,7 +64,56 @@ class SemanticAnalyzer(ASTVisitor[str]):
         self._current_scope = None
         return self.symbol_table
 
-    def _collect_spawned_actors(self, stmts: tuple[object, ...]) -> None:
+    def analyze_with_recovery(
+        self, program: ProgramNode
+    ) -> tuple[SymbolTable, list[SemanticError]]:
+        """Ejecuta dos pasadas recopilando múltiples errores semánticos sin abortar."""
+        self.symbol_table = SymbolTable()
+        self._spawned_actors = set()
+        self.errors = []
+
+        # Pasada 1: Registrar actores y propiedades aislando duplicados/errores
+        actor_scopes: list[tuple[ActorNode, ActorScope]] = []
+        for actor in program.actors:
+            try:
+                scope = self.symbol_table.define_actor(actor.name, actor.line, actor.column)
+            except SemanticError as exc:
+                self.errors.append(exc)
+                # No alterar el ámbito existente en SymbolTable; usar ámbito temporal
+                scope = ActorScope(name=actor.name, line=actor.line, column=actor.column)
+
+            self._current_scope = scope
+            for prop in actor.properties:
+                try:
+                    self.visit_propiedad(prop)
+                except SemanticError as exc:
+                    self.errors.append(exc)
+            for rule in actor.rules:
+                self._collect_spawned_actors(rule.body)
+            actor_scopes.append((actor, scope))
+
+        # Pasada 2: Validar reglas y sentencias independientemente
+        for actor, scope in actor_scopes:
+            self._current_scope = scope
+            for rule in actor.rules:
+                self._validate_rule_with_recovery(rule)
+
+        self._current_scope = None
+        return (self.symbol_table, list(self.errors))
+
+    def _validate_rule_with_recovery(self, node: ReglaNode) -> None:
+        try:
+            self._validate_rule_header(node)
+        except SemanticError as exc:
+            self.errors.append(exc)
+
+        for stmt in node.body:
+            try:
+                self.visit(stmt)
+            except SemanticError as exc:
+                self.errors.append(exc)
+
+    def _collect_spawned_actors(self, stmts: tuple[StmtNode, ...]) -> None:
         for stmt in stmts:
             if isinstance(stmt, AccionNode) and stmt.action_name == "crear" and stmt.args:
                 first = stmt.args[0]
@@ -84,6 +139,41 @@ class SemanticAnalyzer(ASTVisitor[str]):
             expr.line,
             expr.column,
         )
+
+    def _try_eval_numeric_constant(self, expr: ExprNode) -> float | None:
+        if isinstance(expr, LiteralNode) and isinstance(expr.value, (int, float)):
+            if isinstance(expr.value, bool):
+                return None
+            return float(expr.value)
+        if isinstance(expr, UnaryOpNode) and expr.op == "-":
+            inner = self._try_eval_numeric_constant(expr.operand)
+            return -inner if inner is not None else None
+        return None
+
+    def _validate_rule_header(self, node: ReglaNode) -> None:
+        if node.event_name == "al_presionar":
+            if node.event_arg is None or not node.event_arg.startswith("TECLA_"):
+                raise SemanticError(
+                    "SEM009",
+                    "El evento 'al_presionar' requiere una tecla (ej. TECLA_ESPACIO).",
+                    node.line,
+                    node.column,
+                )
+        elif node.event_name == "al_colisionar":
+            if node.event_arg is None or not self._actor_exists(node.event_arg):
+                raise SemanticError(
+                    "SEM006",
+                    f"El actor '{node.event_arg}' referenciado en 'al_colisionar' no existe.",
+                    node.line,
+                    node.column,
+                )
+        elif node.event_name == "al_iniciar" and node.event_arg is not None:
+            raise SemanticError(
+                "SEM009",
+                "El evento 'al_iniciar' no acepta argumentos.",
+                node.line,
+                node.column,
+            )
 
     def visit_program(self, node: ProgramNode) -> str:
         self.analyze(node)
@@ -118,30 +208,7 @@ class SemanticAnalyzer(ASTVisitor[str]):
         return node.data_type
 
     def visit_regla(self, node: ReglaNode) -> str:
-        if node.event_name == "al_presionar":
-            if node.event_arg is None or not node.event_arg.startswith("TECLA_"):
-                raise SemanticError(
-                    "SEM009",
-                    "El evento 'al_presionar' requiere una tecla (ej. TECLA_ESPACIO).",
-                    node.line,
-                    node.column,
-                )
-        elif node.event_name == "al_colisionar":
-            if node.event_arg is None or not self._actor_exists(node.event_arg):
-                raise SemanticError(
-                    "SEM006",
-                    f"El actor '{node.event_arg}' referenciado en 'al_colisionar' no existe.",
-                    node.line,
-                    node.column,
-                )
-        elif node.event_name == "al_iniciar" and node.event_arg is not None:
-            raise SemanticError(
-                "SEM009",
-                "El evento 'al_iniciar' no acepta argumentos.",
-                node.line,
-                node.column,
-            )
-
+        self._validate_rule_header(node)
         for stmt in node.body:
             self.visit(stmt)
         return "regla"
@@ -258,6 +325,15 @@ class SemanticAnalyzer(ASTVisitor[str]):
                     node.line,
                     node.column,
                 )
+            if node.op == "/":
+                const_den = self._try_eval_numeric_constant(node.right)
+                if const_den == 0.0:
+                    raise SemanticError(
+                        "SEM003",
+                        "División por cero en expresión constante.",
+                        node.right.line,
+                        node.right.column,
+                    )
             return "real" if ("real" in (left_t, right_t) or node.op == "/") else "entero"
 
         if node.op in ("<", "<=", ">", ">="):
@@ -324,3 +400,8 @@ class SemanticAnalyzer(ASTVisitor[str]):
 def analyze(program: ProgramNode) -> SymbolTable:
     """Función auxiliar para ejecutar el análisis semántico completo."""
     return SemanticAnalyzer().analyze(program)
+
+
+def analyze_with_recovery(program: ProgramNode) -> tuple[SymbolTable, list[SemanticError]]:
+    """Función auxiliar para ejecutar el análisis semántico recopilando múltiples errores."""
+    return SemanticAnalyzer().analyze_with_recovery(program)

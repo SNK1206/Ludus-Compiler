@@ -120,3 +120,56 @@ class TestParser(unittest.TestCase):
         program, errors = parse_with_recovery(tokenize(path.read_text(encoding="utf-8")))
         self.assertEqual(errors, [])
         self.assertIsNotNone(program)
+
+    def test_parse_with_recovery_terminates_on_deleted_letters(self) -> None:
+        cases = [
+            "acto Jugador { propiedad vidas : entero = 3; }",
+            "actor Jugador { propieda vidas : entero = 3; }",
+            "actor Jugador { regla al_iniciar { propiedad x : entero = 1; } }",
+            "actor Jugador { regla al_iniciar mover(1, 0); }",
+        ]
+        for src in cases:
+            program, errors = parse_with_recovery(tokenize(src))
+            self.assertIsNone(program)
+            self.assertGreaterEqual(len(errors), 1)
+
+    def test_empty_actor_and_two_consecutive_actors(self) -> None:
+        src = """
+        actor Vacio {}
+        actor Segundo {
+            propiedad x : entero = 1;
+        }
+        """
+        program, errors = parse_with_recovery(tokenize(src))
+        self.assertEqual(errors, [])
+        self.assertIsNotNone(program)
+        assert program is not None
+        self.assertEqual(len(program.actors), 2)
+
+    def test_unclosed_blocks_and_incomplete_expressions(self) -> None:
+        with self.assertRaises(SyntaxErrorLudus) as ctx_actor:
+            parse(tokenize("actor A { propiedad x : entero = 1;"))
+        self.assertEqual(ctx_actor.exception.code, "S003")
+
+        with self.assertRaises(SyntaxErrorLudus) as ctx_rule:
+            parse(tokenize("actor A { regla al_iniciar { mover(1, 0);"))
+        self.assertEqual(ctx_rule.exception.code, "S006")
+
+        with self.assertRaises(SyntaxErrorLudus) as ctx_expr:
+            parse(tokenize("actor A { propiedad x : entero = (1 + ; }"))
+        self.assertEqual(ctx_expr.exception.code, "S008")
+
+        with self.assertRaises(SyntaxErrorLudus) as ctx_paren:
+            parse(tokenize("actor A { propiedad x : entero = (1 + 2; }"))
+        self.assertEqual(ctx_paren.exception.code, "S001")
+
+    def test_property_after_rule_raises_s009(self) -> None:
+        src = """
+        actor A {
+            regla al_iniciar { mover(1, 0); }
+            propiedad x : entero = 1;
+        }
+        """
+        with self.assertRaises(SyntaxErrorLudus) as ctx:
+            parse(tokenize(src))
+        self.assertEqual(ctx.exception.code, "S009")

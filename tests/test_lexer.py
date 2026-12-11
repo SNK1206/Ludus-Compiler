@@ -124,6 +124,16 @@ class TestLexer(unittest.TestCase):
         self.assertEqual(tokens[1].type, TokenType.OP_REL)
         self.assertEqual(tokens[1].lexeme, "!=")
 
+    def test_all_compound_relational_operators(self) -> None:
+        tokens = tokenize("a == b != c <= d >= e < f > g")
+        rel_lexemes = [t.lexeme for t in tokens if t.type == TokenType.OP_REL]
+        self.assertEqual(rel_lexemes, ["==", "!=", "<=", ">=", "<", ">"])
+
+    def test_error_l203_unexpected_character(self) -> None:
+        with self.assertRaises(LexicalError) as ctx:
+            tokenize("actor A { @ }")
+        self.assertEqual(ctx.exception.code, "L203")
+
     def test_example_canonical_file_tokenizes(self) -> None:
         path = Path(__file__).resolve().parents[1] / "examples" / "juego_plataforma.lud"
         tokens = tokenize(path.read_text(encoding="utf-8"))

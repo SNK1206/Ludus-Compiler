@@ -2,7 +2,9 @@
 
 import tkinter as tk
 from tkinter import ttk
+from typing import Any
 
+from ludus.ide.ast_canvas import open_ast_graph_window
 from ludus.parser.ast_nodes import (
     AccionNode,
     ActorNode,
@@ -25,20 +27,52 @@ class ASTPanel(tk.Frame):
 
     def __init__(self, master: tk.Misc) -> None:
         super().__init__(master, bg="#1e1e2e")
-        self.tree = ttk.Treeview(self, show="tree")
-        yscroll = ttk.Scrollbar(self, orient="vertical", command=self.tree.yview)
+        self._current_program: ProgramNode | None = None
+
+        bar = tk.Frame(self, bg="#181825", pady=4, padx=6)
+        bar.pack(fill="x", padx=4, pady=(4, 0))
+        btn_cfg: dict[str, Any] = {
+            "bg": "#16a085",
+            "fg": "#ffffff",
+            "activebackground": "#1abc9c",
+            "activeforeground": "#ffffff",
+            "relief": "flat",
+            "padx": 10,
+            "pady": 2,
+            "font": ("Sans", 9, "bold"),
+            "cursor": "hand2",
+            "state": "disabled",
+        }
+        self._graph_btn = tk.Button(
+            bar, text="Ver Árbol Gráfico", command=self._open_graph, **btn_cfg
+        )
+        self._graph_btn.pack(side="right")
+
+        tree_frame = tk.Frame(self, bg="#1e1e2e")
+        tree_frame.pack(fill="both", expand=True)
+
+        self.tree = ttk.Treeview(tree_frame, show="tree")
+        yscroll = ttk.Scrollbar(tree_frame, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=yscroll.set)
         self.tree.pack(side="left", fill="both", expand=True, padx=(4, 0), pady=4)
         yscroll.pack(side="right", fill="y", pady=4)
 
+    def _open_graph(self) -> None:
+        if self._current_program is not None:
+            open_ast_graph_window(self, self._current_program)
+
     def clear(self) -> None:
         """Elimina todos los nodos del visor del AST."""
+        self._current_program = None
+        self._graph_btn.configure(state="disabled")
         for item in self.tree.get_children():
             self.tree.delete(item)
 
     def set_ast(self, program: ProgramNode) -> None:
         """Puebla recursivamente el árbol visual a partir de `ProgramNode`."""
         self.clear()
+        self._current_program = program
+        self._graph_btn.configure(state="normal")
         root_id = self.tree.insert(
             "", "end", text=f"ProgramNode ({len(program.actors)} actor/es)", open=True
         )

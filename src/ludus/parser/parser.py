@@ -57,19 +57,27 @@ class Parser:
             raise SyntaxErrorLudus("S001", detail, tok.line, tok.column)
         return self._advance()
 
-    def _synchronize(self) -> None:
-        """Modo Pánico: avanza hasta encontrar un punto de sincronización seguro.
-
-        Puntos de recuperación: ';', '}', 'propiedad', 'regla', 'actor' y EOF.
-        """
+    def _synchronize(
+        self,
+        stop_types: frozenset[TokenType] | None = None,
+        *,
+        stop_on_semicolon: bool = True,
+        stop_on_rbrace: bool = True,
+    ) -> None:
+        """Modo Pánico: avanza hasta encontrar un punto de sincronización seguro."""
+        targets = (
+            stop_types
+            if stop_types is not None
+            else frozenset({TokenType.KW_PROPIEDAD, TokenType.KW_REGLA, TokenType.KW_ACTOR})
+        )
         while not self._match(TokenType.EOF):
             tok = self._current()
-            if tok.type == TokenType.DELIM_SEP and tok.lexeme == ";":
+            if stop_on_semicolon and tok.type == TokenType.DELIM_SEP and tok.lexeme == ";":
                 self._advance()
                 return
-            if tok.type == TokenType.DELIM_LLAVE and tok.lexeme == "}":
+            if stop_on_rbrace and tok.type == TokenType.DELIM_LLAVE and tok.lexeme == "}":
                 return
-            if tok.type in (TokenType.KW_PROPIEDAD, TokenType.KW_REGLA, TokenType.KW_ACTOR):
+            if tok.type in targets:
                 return
             self._advance()
 
@@ -99,12 +107,17 @@ class Parser:
         actors: list[ActorNode] = []
 
         while not self._match(TokenType.EOF):
+            pos_before = self.pos
             try:
                 actors.append(self._parse_actor())
             except SyntaxErrorLudus as exc:
                 self.errors.append(exc)
-                self._synchronize()
-                if self._match(TokenType.DELIM_LLAVE, "}"):
+                self._synchronize(
+                    frozenset({TokenType.KW_ACTOR}),
+                    stop_on_semicolon=False,
+                    stop_on_rbrace=False,
+                )
+                if self.pos == pos_before and not self._match(TokenType.EOF):
                     self._advance()
 
         if not actors and not self.errors:
@@ -138,6 +151,7 @@ class Parser:
                     kw.line,
                     kw.column,
                 )
+            pos_before = self.pos
             try:
                 if self._match(TokenType.KW_PROPIEDAD):
                     if rules:
@@ -166,6 +180,8 @@ class Parser:
                 self._synchronize()
                 if self._match(TokenType.KW_ACTOR):
                     break
+                if self.pos == pos_before and not self._match(TokenType.EOF):
+                    self._advance()
 
         if self._match(TokenType.DELIM_LLAVE, "}"):
             self._advance()
@@ -254,6 +270,7 @@ class Parser:
                     open_brace.column,
                 )
             if self._recovering and self._current().type in (
+                TokenType.KW_PROPIEDAD,
                 TokenType.KW_REGLA,
                 TokenType.KW_ACTOR,
             ):
@@ -263,6 +280,7 @@ class Parser:
                     self._current().line,
                     self._current().column,
                 )
+            pos_before = self.pos
             try:
                 stmts.append(self._parse_stmt())
             except SyntaxErrorLudus as exc:
@@ -272,8 +290,14 @@ class Parser:
                 self._synchronize()
                 if self._match(TokenType.DELIM_LLAVE, "}"):
                     break
-                if self._current().type in (TokenType.KW_REGLA, TokenType.KW_ACTOR):
+                if self._current().type in (
+                    TokenType.KW_PROPIEDAD,
+                    TokenType.KW_REGLA,
+                    TokenType.KW_ACTOR,
+                ):
                     return tuple(stmts)
+                if self.pos == pos_before and not self._match(TokenType.EOF):
+                    self._advance()
 
         self._expect(TokenType.DELIM_LLAVE, "}")
         return tuple(stmts)

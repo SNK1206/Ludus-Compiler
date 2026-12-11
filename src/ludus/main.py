@@ -14,7 +14,7 @@ from ludus.parser.ast_nodes import (
     ProgramNode,
 )
 from ludus.parser.parser import parse, parse_with_recovery
-from ludus.semantic.analyzer import analyze
+from ludus.semantic.analyzer import analyze, analyze_with_recovery
 
 
 def _read_source(file_path: Path) -> str:
@@ -119,7 +119,7 @@ def cmd_symbols(file_path: Path) -> None:
 
 
 def cmd_check(file_path: Path) -> None:
-    """Ejecuta lexer, parser con recuperación y análisis semántico."""
+    """Ejecuta lexer, parser con recuperación y análisis semántico con recuperación."""
     source = _read_source(file_path)
     tokens = tokenize(source)
     program, syntax_errors = parse_with_recovery(tokens)
@@ -128,7 +128,12 @@ def cmd_check(file_path: Path) -> None:
             print(f"Error sintáctico: {err}", file=sys.stderr)
         raise SystemExit(1)
 
-    symbol_table = analyze(program)
+    symbol_table, semantic_errors = analyze_with_recovery(program)
+    if semantic_errors:
+        for sem_err in semantic_errors:
+            print(f"Error semántico: {sem_err}", file=sys.stderr)
+        raise SystemExit(1)
+
     total_props = sum(len(scope.properties) for scope in symbol_table.actors.values())
     print(
         f"Verificación exitosa: {len(symbol_table.actors)} actor(es) y "
