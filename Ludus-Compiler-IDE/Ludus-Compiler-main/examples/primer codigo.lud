@@ -1,0 +1,45 @@
+actor Escalador {
+    propiedad vidas : entero = 3;
+    propiedad puntaje : entero = 0;
+    propiedad gravedad : real = 9.81;
+    propiedad en_suelo : booleano = falso;
+
+    regla al_iniciar() {
+        // Peldaños ascendentes
+        crear(Plataforma, 20, 340);
+        crear(Plataforma, 160, 280);
+        crear(Plataforma, 310, 210);
+        crear(Plataforma, 450, 140);
+
+        // Recompensas y peligros
+        crear(Moneda, 215, 245);
+        crear(Enemigo, 365, 195);
+        crear(Gema, 510, 105);
+    }
+
+    regla al_presionar(TECLA_ESPACIO) {
+        si (en_suelo == verdadero) {
+            aplicar_impulso(0, 16);
+            en_suelo = falso;
+        }
+    }
+
+    regla al_colisionar(Plataforma) {
+        en_suelo = verdadero;
+    }
+
+    regla al_colisionar(Moneda) {
+        puntaje = puntaje + 10;
+        destruir(Moneda);
+    }
+
+    regla al_colisionar(Gema) {
+        puntaje = puntaje + 50;
+        destruir(Gema);
+    }
+
+    regla al_colisionar(Enemigo) {
+        vidas = vidas - 1;
+        destruir(Enemigo);
+    }
+}

@@ -1,0 +1,3054 @@
+This file is a merged representation of the entire codebase, combined into a single document by Repomix.
+
+<file_summary>
+This section contains a summary of this file.
+
+<purpose>
+This file contains a packed representation of the entire repository's contents.
+It is designed to be easily consumable by AI systems for analysis, code review,
+or other automated processes.
+</purpose>
+
+<file_format>
+The content is organized as follows:
+1. This summary section
+2. Repository information
+3. Directory structure
+4. Repository files (if enabled)
+5. Multiple file entries, each consisting of:
+  - File path as an attribute
+  - Full contents of the file
+</file_format>
+
+<usage_guidelines>
+- This file should be treated as read-only. Any changes should be made to the
+  original repository files, not this packed version.
+- When processing this file, use the file path to distinguish
+  between different files in the repository.
+- Be aware that this file may contain sensitive information. Handle it with
+  the same level of security as you would the original repository.
+</usage_guidelines>
+
+<notes>
+- Some files may have been excluded based on .gitignore rules and Repomix's configuration
+- Binary files are not included in this packed representation. Please refer to the Repository Structure section for a complete list of file paths, including binary files
+- Files matching patterns in .gitignore are excluded
+- Files matching default ignore patterns are excluded
+- Files are sorted by Git change count (files with more changes are at the bottom)
+</notes>
+
+</file_summary>
+
+<directory_structure>
+.github/
+  workflows/
+    ci.yml
+  copilot-instructions.md
+docs/
+  especificacion_formal.md
+  gramatica_bnf.md
+  guia_usuario.md
+examples/
+  errores_lexicos.lud
+  juego_plataforma.lud
+  pong_basico.lud
+src/
+  ludus/
+    core/
+      errors.py
+      symbol_table.py
+      tokens.py
+    lexer/
+      __init__.py
+      dfa_table.py
+      scanner.py
+    parser/
+      __init__.py
+      ast_nodes.py
+      parser.py
+    runtime/
+      __init__.py
+      engine.py
+      physics.py
+      renderer.py
+    semantic/
+      __init__.py
+      analyzer.py
+    __init__.py
+    main.py
+tests/
+  test_lexer.py
+  test_parser.py
+  test_runtime.py
+  test_semantic.py
+.cursorrules
+.geminirules
+plan_de_implementaci_n_ludus_dsl.md
+pyproject.toml
+README.md
+</directory_structure>
+
+<files>
+This section contains the contents of the repository's files.
+
+<file path=".github/workflows/ci.yml">
+name: CI Ludus-DSL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  quality-and-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+      - name: Instalar dependencias
+        run: uv sync --extra dev
+      - name: Linter (Ruff)
+        run: uv run ruff check src tests
+      - name: Tipado estático (Mypy)
+        run: uv run mypy src
+      - name: Pruebas unitarias e integración (Pytest)
+        run: uv run pytest --cov=ludus --cov-report=term-missing
+</file>
+
+<file path=".github/copilot-instructions.md">
+# Instrucciones del Proyecto Ludus-DSL
+
+## Reglas de Arquitectura
+- **Regla de Oro del Lexer:** NUNCA utilizar el módulo `re` en `src/ludus/lexer/`. Todo el escaneo debe implementarse mediante el AFD de 13 estados (`q0`..`q12`) carácter por carácter con `forward` y `retract()`.
+- **Tabla Hash O(1):** Usar `KEYWORDS` en `src/ludus/lexer/dfa_table.py` para desambiguar `ID` de palabras clave.
+- **Códigos de Error Léxicos:** `L001` (`/*` sin cerrar), `L002` (ceros a la izquierda), `L003` (real mal formado), `L004` (cadena sin cerrar), `L201` (`!` aislado), `L202` (`&`/`|` aislado), `L203` (carácter inválido).
+- **AST Inmutable:** Todos los nodos en `src/ludus/parser/ast_nodes.py` son `@dataclass(frozen=True)`.
+- **Calidad:** Todo el código debe pasar `ruff check`, `mypy` en modo estricto y `pytest`.
+</file>
+
+<file path="docs/especificacion_formal.md">
+# Especificación Formal de Ludus-DSL
+
+## 1. Los 20 Tipos de Tokens (`TokenType`)
+
+| # | TokenType | Descripción / Lexemas |
+| :--- | :--- | :--- |
+| 1 | `KW_ACTOR` | `actor` |
+| 2 | `KW_PROPIEDAD` | `propiedad` |
+| 3 | `KW_REGLA` | `regla` |
+| 4 | `KW_SI` | `si` |
+| 5 | `KW_SINO` | `sino` |
+| 6 | `KW_TIPO` | `entero`, `real`, `booleano` |
+| 7 | `EVT_SYS` | `al_iniciar`, `al_presionar`, `al_colisionar`, `al_actualizar` |
+| 8 | `ACT_SYS` | `aplicar_impulso`, `mover`, `destruir`, `imprimir` |
+| 9 | `CONST_TECLA` | `TECLA_ESPACIO`, `TECLA_IZQUIERDA`, `TECLA_DERECHA`, `TECLA_ARRIBA`, `TECLA_ABAJO`, `TECLA_W`, `TECLA_A`, `TECLA_S`, `TECLA_D` |
+| 10 | `LIT_INT` | `0 \| [1-9][0-9]*` |
+| 11 | `LIT_REAL` | `(0 \| [1-9][0-9]*)\.[0-9]+` |
+| 12 | `LIT_BOOL` | `verdadero`, `falso` |
+| 13 | `LIT_STR` | `"[^"\n]*"` |
+| 14 | `ID` | `[a-zA-Z_][a-zA-Z0-9_]*` |
+| 15 | `OP_ARIT` | `+`, `-`, `*`, `/`, `%` |
+| 16 | `OP_REL` | `==`, `!=`, `<`, `<=`, `>`, `>=` |
+| 17 | `OP_LOG` | `&&`, `\|\|`, `no` |
+| 18 | `OP_ASIG` | `=` |
+| 19 | `DELIM` | `{`, `}`, `(`, `)`, `;`, `,`, `:` |
+| 20 | `EOF` | Fin de archivo |
+
+## 2. Tabla de Estados del AFD (`q0` - `q12`)
+
+- `q0`: Estado inicial (omite espacios, tabulaciones y saltos de línea).
+- `q1`: Identificadores y palabras clave (resuelto en O(1) con tabla hash `KEYWORDS`).
+- `q2`: Cero inicial `'0'` (acepta `0`, transiciona a `q4` con `.`, lanza `L002` si sigue dígito).
+- `q3`: Entero positivo `[1-9][0-9]*` (transiciona a `q4` con `.`).
+- `q4`: Punto decimal visto tras dígito (exige dígito `[0-9]` -> `q5`, de lo contrario `L003`).
+- `q5`: Parte fraccionaria de número real (`LIT_REAL`).
+- `q6`: Literal de cadena `"..."` (lanza `L004` si hay salto de línea o EOF sin cerrar).
+- `q7`: Barra `/` (división `/`, comentario de línea `//` -> `q8`, comentario de bloque `/*` -> `q9`).
+- `q8`: Comentario de línea `//...` hasta `\n` o EOF.
+- `q9`: Comentario de bloque `/*...` (lanza `L001` si llega a EOF).
+- `q10`: Posible cierre `*` dentro de comentario de bloque (`/` retorna a `q0`).
+- `q11`: Operadores de 1 o 2 caracteres (`=`, `==`, `<`, `<=`, `>`, `>=`, `!=`, `&&`, `||`) con `retract()` y Maximal Munch (`L201` para `!` aislado, `L202` para `&` o `|` aislado).
+- `q12`: Aceptación inmediata de operadores aritméticos simples y delimitadores.
+
+## 3. Códigos de Error Léxicos
+
+- `L001`: Comentario de bloque `/*` sin cerrar antes de EOF.
+- `L002`: Literal numérico con ceros a la izquierda (ej. `05`).
+- `L003`: Número real mal formado sin dígitos tras el punto (ej. `5.`).
+- `L004`: Cadena de texto sin cerrar.
+- `L201`: Carácter `!` aislado (use `!=` o `no`).
+- `L202`: Operador lógico `&` o `|` incompleto.
+- `L203`: Carácter no reconocido.
+</file>
+
+<file path="docs/gramatica_bnf.md">
+# Gramática Libre de Contexto (BNF) de Ludus-DSL
+
+```bnf
+<Programa>      ::= <Actor>+
+
+<Actor>         ::= "actor" ID "{" <Propiedad>* <Regla>* "}"
+
+<Propiedad>     ::= "propiedad" <Tipo> ID "=" <Expr> ";"
+<Tipo>          ::= "entero" | "real" | "booleano"
+
+<Regla>         ::= "regla" EVT_SYS [ "(" ( ID | CONST_TECLA ) ")" ] <Bloque>
+
+<Bloque>        ::= "{" <Sentencia>* "}"
+
+<Sentencia>     ::= <Si> | <Asignacion> | <Accion>
+<Si>            ::= "si" "(" <Expr> ")" <Bloque> [ "sino" <Bloque> ]
+<Asignacion>    ::= ID "=" <Expr> ";"
+<Accion>        ::= ACT_SYS "(" [ <Expr> ( "," <Expr> )* ] ")" ";"
+
+<Expr>          ::= <Or>
+<Or>            ::= <And> ( "||" <And> )*
+<And>           ::= <Equality> ( "&&" <Equality> )*
+<Equality>      ::= <Comparison> ( ( "==" | "!=" ) <Comparison> )*
+<Comparison>    ::= <Term> ( ( "<" | "<=" | ">" | ">=" ) <Term> )*
+<Term>          ::= <Factor> ( ( "+" | "-" ) <Factor> )*
+<Factor>        ::= <Unary> ( ( "*" | "/" | "%" ) <Unary> )*
+<Unary>         ::= ( "-" | "no" ) <Unary> | <Primary>
+<Primary>       ::= LIT_INT | LIT_REAL | LIT_BOOL | LIT_STR | CONST_TECLA | ID | "(" <Expr> ")"
+```
+</file>
+
+<file path="docs/guia_usuario.md">
+# Guía de Usuario de Ludus-DSL
+
+## Estructura de un programa `.lud`
+
+Cada archivo `.lud` define uno o más `actor`es con `propiedad`es tipadas y `regla`s reactivas:
+
+```ludus
+actor Jugador {
+    propiedad entero x = 100;
+    propiedad entero y = 300;
+    propiedad real gravedad = 0.5;
+    propiedad booleano en_suelo = verdadero;
+
+    regla al_presionar(TECLA_ESPACIO) {
+        si (en_suelo == verdadero) {
+            aplicar_impulso(0, -12);
+            en_suelo = falso;
+        }
+    }
+}
+```
+
+## Comandos de la CLI
+
+- `ludus lex examples/juego_plataforma.lud`: Muestra la tabla de tokens del AFD.
+- `ludus ast examples/juego_plataforma.lud`: Imprime el Árbol de Sintaxis Abstracta.
+- `ludus check examples/juego_plataforma.lud`: Verifica léxico, sintaxis y semántica.
+- `ludus run examples/juego_plataforma.lud`: Ejecuta el juego en ventana 2D (Pygame-CE).
+</file>
+
+<file path="examples/errores_lexicos.lud">
+// Archivo de prueba negativo para errores léxicos documentados
+
+actor PruebaErrores {
+    // Error L002: cero a la izquierda
+    propiedad entero numero_invalido = 05;
+
+    // Error L201: '!' aislado (en lugar de '!=')
+    regla al_iniciar {
+        si (!verdadero) {
+            imprimir("No debe llegar aqui");
+        }
+    }
+}
+
+/* Error L001: comentario de bloque sin cerrar
+</file>
+
+<file path="examples/juego_plataforma.lud">
+/* Juego de plataforma canónico en Ludus-DSL */
+
+actor Jugador {
+    propiedad entero x = 100;
+    propiedad entero y = 300;
+    propiedad entero ancho = 40;
+    propiedad entero alto = 40;
+    propiedad entero vidas = 3;
+    propiedad entero puntos = 0;
+    propiedad real gravedad = 0.5;
+    propiedad booleano en_suelo = verdadero;
+
+    regla al_iniciar {
+        imprimir("Juego de plataforma iniciado");
+    }
+
+    regla al_presionar(TECLA_ESPACIO) {
+        si (en_suelo == verdadero) {
+            aplicar_impulso(0, -12);
+            en_suelo = falso;
+        }
+    }
+
+    regla al_presionar(TECLA_DERECHA) {
+        mover(5, 0);
+    }
+
+    regla al_presionar(TECLA_IZQUIERDA) {
+        mover(-5, 0);
+    }
+
+    regla al_colisionar(Gema) {
+        destruir(Gema);
+        puntos = puntos + 10;
+        imprimir(puntos);
+    }
+}
+
+actor Gema {
+    propiedad entero x = 260;
+    propiedad entero y = 500;
+    propiedad entero ancho = 24;
+    propiedad entero alto = 24;
+}
+</file>
+
+<file path="examples/pong_basico.lud">
+/* Segundo caso de uso: Pong básico en Ludus-DSL */
+
+actor PaletaIzquierda {
+    propiedad entero x = 40;
+    propiedad entero y = 250;
+    propiedad entero ancho = 16;
+    propiedad entero alto = 90;
+
+    regla al_presionar(TECLA_W) {
+        mover(0, -6);
+    }
+
+    regla al_presionar(TECLA_S) {
+        mover(0, 6);
+    }
+}
+
+actor Pelota {
+    propiedad entero x = 390;
+    propiedad entero y = 290;
+    propiedad entero ancho = 18;
+    propiedad entero alto = 18;
+    propiedad entero vx = 4;
+    propiedad entero vy = 3;
+
+    regla al_actualizar {
+        mover(vx, vy);
+        si (y <= 0 || y >= 580) {
+            vy = -vy;
+        }
+    }
+
+    regla al_colisionar(PaletaIzquierda) {
+        vx = -vx;
+    }
+}
+</file>
+
+<file path="src/ludus/core/errors.py">
+"""Excepciones y códigos de error oficiales del compilador Ludus-DSL."""
+
+
+class LudusError(Exception):
+    """Excepción base para todos los errores de compilación y ejecución en Ludus-DSL."""
+
+    def __init__(self, code: str, message: str, line: int = 0, column: int = 0) -> None:
+        self.code = code
+        self.message = message
+        self.line = line
+        self.column = column
+        loc = f"Línea {line}, Columna {column}" if line > 0 else "Posición desconocida"
+        super().__init__(f"[{code}] {loc}: {message}")
+
+
+class LexicalError(LudusError):
+    """Error durante el análisis léxico (AFD)."""
+
+
+class SyntaxErrorLudus(LudusError):
+    """Error durante el análisis sintáctico (Parser Descendente Recursivo)."""
+
+
+class SemanticError(LudusError):
+    """Error durante el análisis semántico (verificación de tipos y dominio)."""
+
+
+class RuntimeErrorLudus(LudusError):
+    """Error durante la ejecución en el motor 2D."""
+
+
+def unclosed_block_comment(line: int, column: int) -> LexicalError:
+    """Error L001: Comentario de bloque /* sin cerrar antes del fin de archivo."""
+    return LexicalError(
+        "L001",
+        "Comentario de bloque '/*' sin cerrar antes del fin de archivo.",
+        line,
+        column,
+    )
+
+
+def leading_zero_error(lexeme: str, line: int, column: int) -> LexicalError:
+    """Error L002: Entero con ceros a la izquierda no permitido (ej. 05)."""
+    return LexicalError(
+        "L002",
+        f"Literal numérico inválido '{lexeme}': no se permiten ceros a la izquierda.",
+        line,
+        column,
+    )
+
+
+def malformed_real_error(lexeme: str, line: int, column: int) -> LexicalError:
+    """Error L003: Número real mal formado (ej. 5. sin dígitos decimales)."""
+    return LexicalError(
+        "L003",
+        f"Número real mal formado '{lexeme}': se esperaba al menos un dígito tras el punto.",
+        line,
+        column,
+    )
+
+
+def unclosed_string_error(line: int, column: int) -> LexicalError:
+    """Error L004: Cadena de texto sin comilla de cierre."""
+    return LexicalError(
+        "L004",
+        "Cadena de texto sin cerrar antes del salto de línea o fin de archivo.",
+        line,
+        column,
+    )
+
+
+def isolated_bang_error(line: int, column: int) -> LexicalError:
+    """Error L201: Operador '!' aislado (solo es válido '!=')."""
+    return LexicalError(
+        "L201",
+        "Carácter '!' aislado no válido; use '!=' para desigualdad o 'no' para negación lógica.",
+        line,
+        column,
+    )
+
+
+def malformed_logical_op_error(char: str, line: int, column: int) -> LexicalError:
+    """Error L202: Operador lógico incompleto ('&' o '|' aislado)."""
+    return LexicalError(
+        "L202",
+        f"Operador lógico incompleto '{char}'; use '{char}{char}'.",
+        line,
+        column,
+    )
+
+
+def unexpected_char_error(char: str, line: int, column: int) -> LexicalError:
+    """Error L203: Carácter no reconocido por el alfabeto del lenguaje."""
+    return LexicalError(
+        "L203",
+        f"Carácter inesperado o no reconocido: {char!r}.",
+        line,
+        column,
+    )
+</file>
+
+<file path="src/ludus/core/symbol_table.py">
+"""Tabla de Símbolos con ámbitos por Actor y registro de Propiedades."""
+
+from dataclasses import dataclass, field
+
+from ludus.core.errors import SemanticError
+
+LudusValue = int | float | bool | str
+
+
+@dataclass(frozen=True)
+class PropertySymbol:
+    """Representa una propiedad declarada dentro de un Actor."""
+
+    name: str
+    data_type: str  # "entero", "real", "booleano"
+    initial_value: LudusValue
+    line: int
+    column: int
+
+
+@dataclass
+class ActorScope:
+    """Ámbito de símbolos perteneciente a un Actor específico."""
+
+    name: str
+    line: int
+    column: int
+    properties: dict[str, PropertySymbol] = field(default_factory=dict)
+
+    def define_property(self, prop: PropertySymbol) -> None:
+        """Registra una propiedad en el ámbito del actor, evitando duplicados."""
+        if prop.name in self.properties:
+            raise SemanticError(
+                "SEM002",
+                f"La propiedad '{prop.name}' ya fue declarada en el actor '{self.name}'.",
+                prop.line,
+                prop.column,
+            )
+        self.properties[prop.name] = prop
+
+    def resolve_property(self, name: str) -> PropertySymbol | None:
+        """Busca una propiedad por nombre dentro del ámbito del actor."""
+        return self.properties.get(name)
+
+
+class SymbolTable:
+    """Tabla de símbolos global que gestiona todos los actores y sus ámbitos."""
+
+    def __init__(self) -> None:
+        self._actors: dict[str, ActorScope] = {}
+
+    def define_actor(self, name: str, line: int, column: int) -> ActorScope:
+        """Registra un nuevo actor en el ámbito global."""
+        if name in self._actors:
+            raise SemanticError(
+                "SEM001",
+                f"El actor '{name}' ya fue declarado previamente.",
+                line,
+                column,
+            )
+        scope = ActorScope(name=name, line=line, column=column)
+        self._actors[name] = scope
+        return scope
+
+    def resolve_actor(self, name: str) -> ActorScope | None:
+        """Retorna el ámbito de un actor o None si no existe."""
+        return self._actors.get(name)
+
+    def has_actor(self, name: str) -> bool:
+        """Indica si un actor está registrado en la tabla de símbolos."""
+        return name in self._actors
+
+    @property
+    def actors(self) -> dict[str, ActorScope]:
+        """Acceso de solo lectura al diccionario de actores."""
+        return dict(self._actors)
+</file>
+
+<file path="src/ludus/core/tokens.py">
+"""Definición de tipos de tokens y estructura Token para Ludus-DSL."""
+
+from dataclasses import dataclass
+from enum import Enum, auto
+
+
+class TokenType(Enum):
+    """Los 20 tipos de tokens formales de Ludus-DSL."""
+
+    KW_ACTOR = auto()      # actor
+    KW_PROPIEDAD = auto()  # propiedad
+    KW_REGLA = auto()      # regla
+    KW_SI = auto()         # si
+    KW_SINO = auto()       # sino
+    KW_TIPO = auto()       # entero, real, booleano
+    EVT_SYS = auto()       # al_iniciar, al_presionar, al_colisionar, al_actualizar
+    ACT_SYS = auto()       # aplicar_impulso, mover, destruir, imprimir
+    CONST_TECLA = auto()   # TECLA_ESPACIO, TECLA_IZQUIERDA, TECLA_DERECHA, etc.
+    LIT_INT = auto()       # 0, 42, 100
+    LIT_REAL = auto()      # 0.5, 3.14
+    LIT_BOOL = auto()      # verdadero, falso
+    LIT_STR = auto()       # "texto"
+    ID = auto()            # identificadores de usuario
+    OP_ARIT = auto()       # +, -, *, /, %
+    OP_REL = auto()        # ==, !=, <, <=, >, >=
+    OP_LOG = auto()        # &&, ||, y, o, no
+    OP_ASIG = auto()       # =
+    DELIM = auto()         # {, }, (, ), ;, ,, :
+    EOF = auto()           # Fin de archivo
+
+
+@dataclass(frozen=True)
+class Token:
+    """Representa un token léxico con su posición exacta en el código fuente."""
+
+    type: TokenType
+    lexeme: str
+    line: int
+    column: int
+
+    def __str__(self) -> str:
+        return f"Token({self.type.name}, {self.lexeme!r}, L{self.line}:C{self.column})"
+</file>
+
+<file path="src/ludus/lexer/__init__.py">
+"""Módulo de análisis léxico basado en Autómata Finito Determinista (AFD)."""
+
+from ludus.lexer.dfa_table import KEYWORDS, DFAState, lookup_keyword
+from ludus.lexer.scanner import Lexer, tokenize
+
+__all__ = ["DFAState", "KEYWORDS", "Lexer", "lookup_keyword", "tokenize"]
+</file>
+
+<file path="src/ludus/lexer/dfa_table.py">
+"""Matriz de transición δ(q, c) de 13 estados (q0..q12) y tabla hash O(1) de palabras clave."""
+
+from enum import Enum, auto
+
+from ludus.core.tokens import TokenType
+
+
+class DFAState(Enum):
+    """Los 13 estados del Autómata Finito Determinista (AFD) de Ludus-DSL."""
+
+    Q0 = "q0"    # Estado inicial / salto de espacios
+    Q1 = "q1"    # Identificador o palabra clave [a-zA-Z_][a-zA-Z0-9_]*
+    Q2 = "q2"    # Cero inicial '0' (entero 0 o inicio de real 0.x)
+    Q3 = "q3"    # Entero [1-9][0-9]*
+    Q4 = "q4"    # Punto decimal visto tras dígitos (espera dígito)
+    Q5 = "q5"    # Parte fraccionaria de número real
+    Q6 = "q6"    # Cadena de texto entre comillas "..."
+    Q7 = "q7"    # Barra '/' (puede ser /, // o /*)
+    Q8 = "q8"    # Comentario de línea //...
+    Q9 = "q9"    # Comentario de bloque /*...
+    Q10 = "q10"  # Posible cierre '*' dentro de comentario de bloque
+    Q11 = "q11"  # Prefijo de operador de 1 o 2 caracteres (=, <, >, !, &, |)
+    Q12 = "q12"  # Estado de aceptación de operador/delimitador simple
+
+
+class CharClass(Enum):
+    """Clases de equivalencia de caracteres del alfabeto de entrada."""
+
+    WHITESPACE = auto()
+    LETTER_OR_UNDER = auto()
+    ZERO = auto()
+    NONZERO_DIGIT = auto()
+    DOT = auto()
+    QUOTE = auto()
+    SLASH = auto()
+    STAR = auto()
+    NEWLINE = auto()
+    EQ = auto()
+    REL_PREFIX = auto()   # <, >
+    BANG = auto()         # !
+    AMP = auto()          # &
+    PIPE = auto()         # |
+    ARIT_SINGLE = auto()  # +, -, %, (y * fuera de comentarios)
+    DELIM = auto()        # {, }, (, ), ;, ,, :
+    EOF = auto()
+    OTHER = auto()
+
+
+def classify_char(ch: str) -> CharClass:
+    """Clasifica un carácter individual sin usar expresiones regulares."""
+    if ch == "":
+        return CharClass.EOF
+    if ch == "\n":
+        return CharClass.NEWLINE
+    if ch in (" ", "\t", "\r"):
+        return CharClass.WHITESPACE
+    if ("a" <= ch <= "z") or ("A" <= ch <= "Z") or ch == "_":
+        return CharClass.LETTER_OR_UNDER
+    if ch == "0":
+        return CharClass.ZERO
+    if "1" <= ch <= "9":
+        return CharClass.NONZERO_DIGIT
+    if ch == ".":
+        return CharClass.DOT
+    if ch == '"':
+        return CharClass.QUOTE
+    if ch == "/":
+        return CharClass.SLASH
+    if ch == "*":
+        return CharClass.STAR
+    if ch == "=":
+        return CharClass.EQ
+    if ch in ("<", ">"):
+        return CharClass.REL_PREFIX
+    if ch == "!":
+        return CharClass.BANG
+    if ch == "&":
+        return CharClass.AMP
+    if ch == "|":
+        return CharClass.PIPE
+    if ch in ("+", "-", "%"):
+        return CharClass.ARIT_SINGLE
+    if ch in ("{", "}", "(", ")", ";", ",", ":"):
+        return CharClass.DELIM
+    return CharClass.OTHER
+
+
+# Tabla de transiciones δ(q, c) explícita para los estados principales del AFD.
+TRANSITIONS: dict[tuple[DFAState, CharClass], DFAState] = {
+    # Desde q0 (estado inicial)
+    (DFAState.Q0, CharClass.WHITESPACE): DFAState.Q0,
+    (DFAState.Q0, CharClass.NEWLINE): DFAState.Q0,
+    (DFAState.Q0, CharClass.LETTER_OR_UNDER): DFAState.Q1,
+    (DFAState.Q0, CharClass.ZERO): DFAState.Q2,
+    (DFAState.Q0, CharClass.NONZERO_DIGIT): DFAState.Q3,
+    (DFAState.Q0, CharClass.QUOTE): DFAState.Q6,
+    (DFAState.Q0, CharClass.SLASH): DFAState.Q7,
+    (DFAState.Q0, CharClass.EQ): DFAState.Q11,
+    (DFAState.Q0, CharClass.REL_PREFIX): DFAState.Q11,
+    (DFAState.Q0, CharClass.BANG): DFAState.Q11,
+    (DFAState.Q0, CharClass.AMP): DFAState.Q11,
+    (DFAState.Q0, CharClass.PIPE): DFAState.Q11,
+    (DFAState.Q0, CharClass.ARIT_SINGLE): DFAState.Q12,
+    (DFAState.Q0, CharClass.STAR): DFAState.Q12,
+    (DFAState.Q0, CharClass.DELIM): DFAState.Q12,
+    # Identificadores (q1)
+    (DFAState.Q1, CharClass.LETTER_OR_UNDER): DFAState.Q1,
+    (DFAState.Q1, CharClass.ZERO): DFAState.Q1,
+    (DFAState.Q1, CharClass.NONZERO_DIGIT): DFAState.Q1,
+    # Cero inicial (q2) y enteros (q3)
+    (DFAState.Q2, CharClass.DOT): DFAState.Q4,
+    (DFAState.Q3, CharClass.ZERO): DFAState.Q3,
+    (DFAState.Q3, CharClass.NONZERO_DIGIT): DFAState.Q3,
+    (DFAState.Q3, CharClass.DOT): DFAState.Q4,
+    # Reales (q4 -> q5)
+    (DFAState.Q4, CharClass.ZERO): DFAState.Q5,
+    (DFAState.Q4, CharClass.NONZERO_DIGIT): DFAState.Q5,
+    (DFAState.Q5, CharClass.ZERO): DFAState.Q5,
+    (DFAState.Q5, CharClass.NONZERO_DIGIT): DFAState.Q5,
+    # Comentarios (q7 -> q8 / q9 -> q10 -> q0)
+    (DFAState.Q7, CharClass.SLASH): DFAState.Q8,
+    (DFAState.Q7, CharClass.STAR): DFAState.Q9,
+    (DFAState.Q8, CharClass.NEWLINE): DFAState.Q0,
+    (DFAState.Q9, CharClass.STAR): DFAState.Q10,
+    (DFAState.Q10, CharClass.STAR): DFAState.Q10,
+    (DFAState.Q10, CharClass.SLASH): DFAState.Q0,
+}
+
+
+# Tabla Hash O(1) para desambiguar identificadores de palabras reservadas.
+KEYWORDS: dict[str, TokenType] = {
+    "actor": TokenType.KW_ACTOR,
+    "propiedad": TokenType.KW_PROPIEDAD,
+    "regla": TokenType.KW_REGLA,
+    "si": TokenType.KW_SI,
+    "sino": TokenType.KW_SINO,
+    "entero": TokenType.KW_TIPO,
+    "real": TokenType.KW_TIPO,
+    "booleano": TokenType.KW_TIPO,
+    "al_iniciar": TokenType.EVT_SYS,
+    "al_presionar": TokenType.EVT_SYS,
+    "al_colisionar": TokenType.EVT_SYS,
+    "al_actualizar": TokenType.EVT_SYS,
+    "aplicar_impulso": TokenType.ACT_SYS,
+    "mover": TokenType.ACT_SYS,
+    "destruir": TokenType.ACT_SYS,
+    "imprimir": TokenType.ACT_SYS,
+    "verdadero": TokenType.LIT_BOOL,
+    "falso": TokenType.LIT_BOOL,
+    "no": TokenType.OP_LOG,
+    "TECLA_ESPACIO": TokenType.CONST_TECLA,
+    "TECLA_IZQUIERDA": TokenType.CONST_TECLA,
+    "TECLA_DERECHA": TokenType.CONST_TECLA,
+    "TECLA_ARRIBA": TokenType.CONST_TECLA,
+    "TECLA_ABAJO": TokenType.CONST_TECLA,
+    "TECLA_W": TokenType.CONST_TECLA,
+    "TECLA_A": TokenType.CONST_TECLA,
+    "TECLA_S": TokenType.CONST_TECLA,
+    "TECLA_D": TokenType.CONST_TECLA,
+}
+
+
+def lookup_keyword(lexeme: str) -> TokenType:
+    """Desambigua un identificador frente a palabras reservadas en tiempo O(1)."""
+    return KEYWORDS.get(lexeme, TokenType.ID)
+</file>
+
+<file path="src/ludus/lexer/scanner.py">
+"""Motor del Autómata Finito Determinista (AFD) con Maximal Munch y retract().
+
+Nota pedagógica: este módulo NO utiliza el módulo `re` (expresiones regulares);
+procesa el código fuente carácter por carácter mediante la matriz de transición.
+"""
+
+from ludus.core.errors import (
+    isolated_bang_error,
+    leading_zero_error,
+    malformed_logical_op_error,
+    malformed_real_error,
+    unclosed_block_comment,
+    unclosed_string_error,
+    unexpected_char_error,
+)
+from ludus.core.tokens import Token, TokenType
+from ludus.lexer.dfa_table import (
+    TRANSITIONS,
+    CharClass,
+    DFAState,
+    classify_char,
+    lookup_keyword,
+)
+
+
+class Lexer:
+    """Escáner léxico determinista con puntero forward y operación retract()."""
+
+    def __init__(self, source: str) -> None:
+        self.source = source
+        self.length = len(source)
+        self.lexeme_begin = 0
+        self.forward = 0
+        self.line = 1
+        self.column = 1
+        self.token_line = 1
+        self.token_column = 1
+
+    def _peek(self) -> str:
+        """Retorna el carácter actual bajo `forward` sin consumirlo (o '' si EOF)."""
+        if self.forward >= self.length:
+            return ""
+        return self.source[self.forward]
+
+    def _advance(self) -> str:
+        """Consume el carácter bajo `forward` y actualiza línea/columna."""
+        if self.forward >= self.length:
+            return ""
+        ch = self.source[self.forward]
+        self.forward += 1
+        if ch == "\n":
+            self.line += 1
+            self.column = 1
+        else:
+            self.column += 1
+        return ch
+
+    def retract(self) -> None:
+        """Retrocede el puntero `forward` un carácter (Maximal Munch)."""
+        if self.forward <= 0:
+            return
+        self.forward -= 1
+        ch = self.source[self.forward]
+        if ch == "\n":
+            self.line -= 1
+            # Recalcular columna en la línea anterior
+            prev_nl = self.source.rfind("\n", 0, self.forward)
+            self.column = (self.forward - prev_nl) if prev_nl != -1 else self.forward + 1
+        else:
+            self.column -= 1
+
+    def _current_lexeme(self) -> str:
+        return self.source[self.lexeme_begin : self.forward]
+
+    def _make_token(self, token_type: TokenType) -> Token:
+        return Token(
+            type=token_type,
+            lexeme=self._current_lexeme(),
+            line=self.token_line,
+            column=self.token_column,
+        )
+
+    def _skip_line_comment(self) -> None:
+        """Estado q8: consume caracteres hasta salto de línea o EOF."""
+        while True:
+            ch = self._advance()
+            if ch == "" or ch == "\n":
+                break
+
+    def _skip_block_comment(self, start_line: int, start_col: int) -> None:
+        """Estados q9 y q10: consume comentario /* ... */ o lanza L001."""
+        state = DFAState.Q9
+        while True:
+            ch = self._advance()
+            if ch == "":
+                raise unclosed_block_comment(start_line, start_col)
+            cclass = classify_char(ch)
+            if state == DFAState.Q9:
+                state = TRANSITIONS.get((DFAState.Q9, cclass), DFAState.Q9)
+            elif state == DFAState.Q10:
+                next_state = TRANSITIONS.get((DFAState.Q10, cclass), DFAState.Q9)
+                if next_state == DFAState.Q0:
+                    return
+                state = next_state
+
+    def _scan_identifier(self) -> Token:
+        """Estado q1: reconoce identificador y desambigua palabra clave en O(1)."""
+        while True:
+            ch = self._advance()
+            cclass = classify_char(ch)
+            if (DFAState.Q1, cclass) not in TRANSITIONS:
+                if ch != "":
+                    self.retract()
+                break
+        lexeme = self._current_lexeme()
+        return self._make_token(lookup_keyword(lexeme))
+
+    def _scan_number(self, start_state: DFAState) -> Token:
+        """Estados q2, q3, q4, q5: enteros sin ceros a la izquierda y reales válidos."""
+        state = start_state
+        while True:
+            ch = self._advance()
+            cclass = classify_char(ch)
+
+            if state == DFAState.Q2 and cclass in (CharClass.ZERO, CharClass.NONZERO_DIGIT):
+                # Consumir el resto de dígitos para reportar el lexema completo (ej. 05)
+                while True:
+                    nxt = self._peek()
+                    if classify_char(nxt) in (CharClass.ZERO, CharClass.NONZERO_DIGIT):
+                        self._advance()
+                    else:
+                        break
+                raise leading_zero_error(
+                    self._current_lexeme(), self.token_line, self.token_column
+                )
+
+            next_state = TRANSITIONS.get((state, cclass))
+            if next_state is not None:
+                state = next_state
+                continue
+
+            if state == DFAState.Q4:
+                # Punto decimal sin dígito siguiente (ej. 5.)
+                if ch != "":
+                    self.retract()
+                raise malformed_real_error(
+                    self._current_lexeme(), self.token_line, self.token_column
+                )
+
+            if ch != "":
+                self.retract()
+            break
+
+        if state == DFAState.Q5:
+            return self._make_token(TokenType.LIT_REAL)
+        return self._make_token(TokenType.LIT_INT)
+
+    def _scan_string(self) -> Token:
+        """Estado q6: cadena de texto entre comillas dobles."""
+        while True:
+            ch = self._advance()
+            if ch == "" or ch == "\n":
+                raise unclosed_string_error(self.token_line, self.token_column)
+            if ch == '"':
+                return self._make_token(TokenType.LIT_STR)
+
+    def _scan_two_char_or_retract(self, first_char: str) -> Token:
+        """Estado q11: Maximal Munch para =/==, </<=, >/>=, !=, &&, ||."""
+        second = self._advance()
+        if first_char == "=":
+            if second == "=":
+                return self._make_token(TokenType.OP_REL)
+            if second != "":
+                self.retract()
+            return self._make_token(TokenType.OP_ASIG)
+
+        if first_char in ("<", ">"):
+            if second == "=":
+                return self._make_token(TokenType.OP_REL)
+            if second != "":
+                self.retract()
+            return self._make_token(TokenType.OP_REL)
+
+        if first_char == "!":
+            if second == "=":
+                return self._make_token(TokenType.OP_REL)
+            if second != "":
+                self.retract()
+            raise isolated_bang_error(self.token_line, self.token_column)
+
+        if first_char in ("&", "|"):
+            if second == first_char:
+                return self._make_token(TokenType.OP_LOG)
+            if second != "":
+                self.retract()
+            raise malformed_logical_op_error(first_char, self.token_line, self.token_column)
+
+        raise unexpected_char_error(first_char, self.token_line, self.token_column)
+
+    def next_token(self) -> Token:
+        """Ejecuta el AFD desde q0 hasta aceptar un token o alcanzar EOF."""
+        while True:
+            self.lexeme_begin = self.forward
+            self.token_line = self.line
+            self.token_column = self.column
+
+            ch = self._advance()
+            cclass = classify_char(ch)
+
+            if cclass == CharClass.EOF:
+                return Token(TokenType.EOF, "", self.line, self.column)
+
+            next_state = TRANSITIONS.get((DFAState.Q0, cclass))
+
+            if next_state == DFAState.Q0:
+                continue
+            if next_state == DFAState.Q1:
+                return self._scan_identifier()
+            if next_state in (DFAState.Q2, DFAState.Q3):
+                return self._scan_number(next_state)
+            if next_state == DFAState.Q6:
+                return self._scan_string()
+            if next_state == DFAState.Q7:
+                nxt = self._advance()
+                nxt_class = classify_char(nxt)
+                comment_state = TRANSITIONS.get((DFAState.Q7, nxt_class))
+                if comment_state == DFAState.Q8:
+                    self._skip_line_comment()
+                    continue
+                if comment_state == DFAState.Q9:
+                    self._skip_block_comment(self.token_line, self.token_column)
+                    continue
+                if nxt != "":
+                    self.retract()
+                return self._make_token(TokenType.OP_ARIT)
+            if next_state == DFAState.Q11:
+                return self._scan_two_char_or_retract(ch)
+            if next_state == DFAState.Q12:
+                tok_type = (
+                    TokenType.DELIM if cclass == CharClass.DELIM else TokenType.OP_ARIT
+                )
+                return self._make_token(tok_type)
+
+            raise unexpected_char_error(ch, self.token_line, self.token_column)
+
+    def tokenize(self) -> list[Token]:
+        """Escanea todo el código fuente y retorna la lista completa de tokens (incluye EOF)."""
+        tokens: list[Token] = []
+        while True:
+            tok = self.next_token()
+            tokens.append(tok)
+            if tok.type == TokenType.EOF:
+                return tokens
+
+
+def tokenize(source: str) -> list[Token]:
+    """Función auxiliar de conveniencia para tokenizar una cadena fuente."""
+    return Lexer(source).tokenize()
+</file>
+
+<file path="src/ludus/parser/__init__.py">
+"""Módulo de análisis sintáctico y Árbol de Sintaxis Abstracta (AST)."""
+
+from ludus.parser.ast_nodes import (
+    AccionNode,
+    ActorNode,
+    AsignacionNode,
+    ASTNode,
+    BinOpNode,
+    CondicionalNode,
+    ExprNode,
+    IdentifierNode,
+    LiteralNode,
+    ProgramNode,
+    PropiedadNode,
+    ReglaNode,
+    StmtNode,
+    UnaryOpNode,
+)
+from ludus.parser.parser import Parser, parse
+
+__all__ = [
+    "ASTNode",
+    "AccionNode",
+    "ActorNode",
+    "AsignacionNode",
+    "BinOpNode",
+    "CondicionalNode",
+    "ExprNode",
+    "IdentifierNode",
+    "LiteralNode",
+    "Parser",
+    "ProgramNode",
+    "PropiedadNode",
+    "ReglaNode",
+    "StmtNode",
+    "UnaryOpNode",
+    "parse",
+]
+</file>
+
+<file path="src/ludus/parser/ast_nodes.py">
+"""Nodos inmutables del Árbol de Sintaxis Abstracta (AST) de Ludus-DSL."""
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class ASTNode:
+    """Clase base para todos los nodos del AST."""
+
+    line: int
+    column: int
+
+
+@dataclass(frozen=True)
+class ExprNode(ASTNode):
+    """Nodo base para expresiones."""
+
+
+@dataclass(frozen=True)
+class StmtNode(ASTNode):
+    """Nodo base para sentencias."""
+
+
+@dataclass(frozen=True)
+class LiteralNode(ExprNode):
+    """Literal primitivo (entero, real, booleano, texto o tecla)."""
+
+    value: int | float | bool | str
+    literal_type: str  # "entero", "real", "booleano", "texto", "tecla"
+
+
+@dataclass(frozen=True)
+class IdentifierNode(ExprNode):
+    """Referencia a una propiedad o actor por nombre."""
+
+    name: str
+
+
+@dataclass(frozen=True)
+class UnaryOpNode(ExprNode):
+    """Operación unaria ('-' o 'no')."""
+
+    op: str
+    operand: ExprNode
+
+
+@dataclass(frozen=True)
+class BinOpNode(ExprNode):
+    """Operación binaria aritmética, relacional o lógica."""
+
+    left: ExprNode
+    op: str
+    right: ExprNode
+
+
+@dataclass(frozen=True)
+class AsignacionNode(StmtNode):
+    """Sentencia de asignación: `propiedad = expr;`."""
+
+    target: str
+    value: ExprNode
+
+
+@dataclass(frozen=True)
+class AccionNode(StmtNode):
+    """Invocación de acción del sistema: `mover(x, y);`, `destruir(Gema);`, etc."""
+
+    action_name: str
+    args: tuple[ExprNode, ...]
+
+
+@dataclass(frozen=True)
+class CondicionalNode(StmtNode):
+    """Sentencia condicional `si (cond) { ... } [sino { ... }]`."""
+
+    condition: ExprNode
+    then_body: tuple[StmtNode, ...]
+    else_body: tuple[StmtNode, ...] = ()
+
+
+@dataclass(frozen=True)
+class ReglaNode(ASTNode):
+    """Bloque reactivo `regla evento[(arg)] { ... }`."""
+
+    event_name: str
+    event_arg: str | None
+    body: tuple[StmtNode, ...]
+
+
+@dataclass(frozen=True)
+class PropiedadNode(ASTNode):
+    """Declaración de propiedad `propiedad tipo nombre = valor;`."""
+
+    data_type: str
+    name: str
+    initial_value: ExprNode
+
+
+@dataclass(frozen=True)
+class ActorNode(ASTNode):
+    """Declaración de actor `actor Nombre { ... }`."""
+
+    name: str
+    properties: tuple[PropiedadNode, ...]
+    rules: tuple[ReglaNode, ...]
+
+
+@dataclass(frozen=True)
+class ProgramNode(ASTNode):
+    """Nodo raíz del programa Ludus-DSL (`Programa -> Actor+`)."""
+
+    actors: tuple[ActorNode, ...]
+</file>
+
+<file path="src/ludus/parser/parser.py">
+"""Analizador Sintáctico Descendente Recursivo para Ludus-DSL."""
+
+from ludus.core.errors import SyntaxErrorLudus
+from ludus.core.tokens import Token, TokenType
+from ludus.parser.ast_nodes import (
+    AccionNode,
+    ActorNode,
+    AsignacionNode,
+    BinOpNode,
+    CondicionalNode,
+    ExprNode,
+    IdentifierNode,
+    LiteralNode,
+    ProgramNode,
+    PropiedadNode,
+    ReglaNode,
+    StmtNode,
+    UnaryOpNode,
+)
+
+
+class Parser:
+    """Parser descendente recursivo que transforma tokens en un AST."""
+
+    def __init__(self, tokens: list[Token]) -> None:
+        self.tokens = tokens
+        self.pos = 0
+
+    def _current(self) -> Token:
+        if self.pos >= len(self.tokens):
+            return self.tokens[-1]
+        return self.tokens[self.pos]
+
+    def _peek_next(self) -> Token:
+        if self.pos + 1 >= len(self.tokens):
+            return self.tokens[-1]
+        return self.tokens[self.pos + 1]
+
+    def _advance(self) -> Token:
+        tok = self._current()
+        if tok.type != TokenType.EOF:
+            self.pos += 1
+        return tok
+
+    def _match(self, token_type: TokenType, lexeme: str | None = None) -> bool:
+        tok = self._current()
+        if tok.type != token_type:
+            return False
+        return lexeme is None or tok.lexeme == lexeme
+
+    def _expect(self, token_type: TokenType, lexeme: str | None = None, msg: str = "") -> Token:
+        tok = self._current()
+        if tok.type != token_type or (lexeme is not None and tok.lexeme != lexeme):
+            expected = f"'{lexeme}'" if lexeme is not None else token_type.name
+            detail = msg or f"Se esperaba {expected}, pero se encontró {tok.lexeme!r}."
+            raise SyntaxErrorLudus("S001", detail, tok.line, tok.column)
+        return self._advance()
+
+    def parse(self) -> ProgramNode:
+        """Regla inicial: `Programa -> Actor+`."""
+        first = self._current()
+        actors: list[ActorNode] = []
+        while not self._match(TokenType.EOF):
+            actors.append(self._parse_actor())
+        if not actors:
+            raise SyntaxErrorLudus(
+                "S002",
+                "El programa debe declarar al menos un 'actor'.",
+                first.line,
+                first.column,
+            )
+        return ProgramNode(line=first.line, column=first.column, actors=tuple(actors))
+
+    def _parse_actor(self) -> ActorNode:
+        """`Actor -> 'actor' ID '{' Propiedad* Regla* '}'`."""
+        kw = self._expect(TokenType.KW_ACTOR, msg="Se esperaba la palabra clave 'actor'.")
+        name_tok = self._expect(TokenType.ID, msg="Se esperaba el nombre del actor.")
+        self._expect(TokenType.DELIM, "{")
+
+        properties: list[PropiedadNode] = []
+        rules: list[ReglaNode] = []
+
+        while not self._match(TokenType.DELIM, "}"):
+            if self._match(TokenType.EOF):
+                raise SyntaxErrorLudus(
+                    "S003",
+                    f"Bloque del actor '{name_tok.lexeme}' sin cerrar con '}}'.",
+                    kw.line,
+                    kw.column,
+                )
+            if self._match(TokenType.KW_PROPIEDAD):
+                properties.append(self._parse_propiedad())
+            elif self._match(TokenType.KW_REGLA):
+                rules.append(self._parse_regla())
+            else:
+                tok = self._current()
+                raise SyntaxErrorLudus(
+                    "S004",
+                    f"Se esperaba 'propiedad' o 'regla' dentro del actor, no {tok.lexeme!r}.",
+                    tok.line,
+                    tok.column,
+                )
+
+        self._expect(TokenType.DELIM, "}")
+        return ActorNode(
+            line=kw.line,
+            column=kw.column,
+            name=name_tok.lexeme,
+            properties=tuple(properties),
+            rules=tuple(rules),
+        )
+
+    def _parse_propiedad(self) -> PropiedadNode:
+        """`Propiedad -> 'propiedad' TIPO ID '=' Expr ';'`."""
+        kw = self._expect(TokenType.KW_PROPIEDAD)
+        type_tok = self._expect(
+            TokenType.KW_TIPO, msg="Se esperaba tipo ('entero', 'real' o 'booleano')."
+        )
+        name_tok = self._expect(TokenType.ID, msg="Se esperaba nombre de propiedad.")
+        self._expect(TokenType.OP_ASIG, "=")
+        value = self._parse_expr()
+        self._expect(TokenType.DELIM, ";")
+        return PropiedadNode(
+            line=kw.line,
+            column=kw.column,
+            data_type=type_tok.lexeme,
+            name=name_tok.lexeme,
+            initial_value=value,
+        )
+
+    def _parse_regla(self) -> ReglaNode:
+        """`Regla -> 'regla' EVT_SYS ['(' (ID | CONST_TECLA) ')'] '{' Sentencia* '}'`."""
+        kw = self._expect(TokenType.KW_REGLA)
+        evt_tok = self._expect(TokenType.EVT_SYS, msg="Se esperaba un evento del sistema.")
+        event_arg: str | None = None
+
+        if self._match(TokenType.DELIM, "("):
+            self._advance()
+            arg_tok = self._current()
+            if arg_tok.type not in (TokenType.ID, TokenType.CONST_TECLA):
+                raise SyntaxErrorLudus(
+                    "S005",
+                    f"Argumento de evento inválido: {arg_tok.lexeme!r}.",
+                    arg_tok.line,
+                    arg_tok.column,
+                )
+            event_arg = self._advance().lexeme
+            self._expect(TokenType.DELIM, ")")
+
+        body = self._parse_block()
+        return ReglaNode(
+            line=kw.line,
+            column=kw.column,
+            event_name=evt_tok.lexeme,
+            event_arg=event_arg,
+            body=body,
+        )
+
+    def _parse_block(self) -> tuple[StmtNode, ...]:
+        """`'{' Sentencia* '}'`."""
+        open_brace = self._expect(TokenType.DELIM, "{")
+        stmts: list[StmtNode] = []
+        while not self._match(TokenType.DELIM, "}"):
+            if self._match(TokenType.EOF):
+                raise SyntaxErrorLudus(
+                    "S006",
+                    "Bloque '{' sin cerrar antes del fin de archivo.",
+                    open_brace.line,
+                    open_brace.column,
+                )
+            stmts.append(self._parse_stmt())
+        self._expect(TokenType.DELIM, "}")
+        return tuple(stmts)
+
+    def _parse_stmt(self) -> StmtNode:
+        """`Sentencia -> Si | Asignacion | Accion`."""
+        if self._match(TokenType.KW_SI):
+            return self._parse_condicional()
+        if self._match(TokenType.ACT_SYS):
+            return self._parse_accion()
+        if self._match(TokenType.ID):
+            return self._parse_asignacion()
+
+        tok = self._current()
+        raise SyntaxErrorLudus(
+            "S007",
+            f"Sentencia inesperada: {tok.lexeme!r}.",
+            tok.line,
+            tok.column,
+        )
+
+    def _parse_condicional(self) -> CondicionalNode:
+        """`Si -> 'si' '(' Expr ')' Bloque ['sino' Bloque]`."""
+        kw = self._expect(TokenType.KW_SI)
+        self._expect(TokenType.DELIM, "(")
+        condition = self._parse_expr()
+        self._expect(TokenType.DELIM, ")")
+        then_body = self._parse_block()
+        else_body: tuple[StmtNode, ...] = ()
+        if self._match(TokenType.KW_SINO):
+            self._advance()
+            else_body = self._parse_block()
+        return CondicionalNode(
+            line=kw.line,
+            column=kw.column,
+            condition=condition,
+            then_body=then_body,
+            else_body=else_body,
+        )
+
+    def _parse_asignacion(self) -> AsignacionNode:
+        """`Asignacion -> ID '=' Expr ';'`."""
+        target_tok = self._expect(TokenType.ID)
+        self._expect(TokenType.OP_ASIG, "=")
+        value = self._parse_expr()
+        self._expect(TokenType.DELIM, ";")
+        return AsignacionNode(
+            line=target_tok.line,
+            column=target_tok.column,
+            target=target_tok.lexeme,
+            value=value,
+        )
+
+    def _parse_accion(self) -> AccionNode:
+        """`Accion -> ACT_SYS '(' [Expr (',' Expr)*] ')' ';'`."""
+        act_tok = self._expect(TokenType.ACT_SYS)
+        self._expect(TokenType.DELIM, "(")
+        args: list[ExprNode] = []
+        if not self._match(TokenType.DELIM, ")"):
+            args.append(self._parse_expr())
+            while self._match(TokenType.DELIM, ","):
+                self._advance()
+                args.append(self._parse_expr())
+        self._expect(TokenType.DELIM, ")")
+        self._expect(TokenType.DELIM, ";")
+        return AccionNode(
+            line=act_tok.line,
+            column=act_tok.column,
+            action_name=act_tok.lexeme,
+            args=tuple(args),
+        )
+
+    def _parse_expr(self) -> ExprNode:
+        return self._parse_or()
+
+    def _parse_or(self) -> ExprNode:
+        expr = self._parse_and()
+        while self._match(TokenType.OP_LOG, "||") or self._match(TokenType.OP_LOG, "o"):
+            op_tok = self._advance()
+            right = self._parse_and()
+            expr = BinOpNode(
+                line=op_tok.line, column=op_tok.column, left=expr, op=op_tok.lexeme, right=right
+            )
+        return expr
+
+    def _parse_and(self) -> ExprNode:
+        expr = self._parse_equality()
+        while self._match(TokenType.OP_LOG, "&&") or self._match(TokenType.OP_LOG, "y"):
+            op_tok = self._advance()
+            right = self._parse_equality()
+            expr = BinOpNode(
+                line=op_tok.line, column=op_tok.column, left=expr, op=op_tok.lexeme, right=right
+            )
+        return expr
+
+    def _parse_equality(self) -> ExprNode:
+        expr = self._parse_comparison()
+        while self._match(TokenType.OP_REL, "==") or self._match(TokenType.OP_REL, "!="):
+            op_tok = self._advance()
+            right = self._parse_comparison()
+            expr = BinOpNode(
+                line=op_tok.line, column=op_tok.column, left=expr, op=op_tok.lexeme, right=right
+            )
+        return expr
+
+    def _parse_comparison(self) -> ExprNode:
+        expr = self._parse_term()
+        while self._current().type == TokenType.OP_REL and self._current().lexeme in (
+            "<",
+            "<=",
+            ">",
+            ">=",
+        ):
+            op_tok = self._advance()
+            right = self._parse_term()
+            expr = BinOpNode(
+                line=op_tok.line, column=op_tok.column, left=expr, op=op_tok.lexeme, right=right
+            )
+        return expr
+
+    def _parse_term(self) -> ExprNode:
+        expr = self._parse_factor()
+        while self._current().type == TokenType.OP_ARIT and self._current().lexeme in ("+", "-"):
+            op_tok = self._advance()
+            right = self._parse_factor()
+            expr = BinOpNode(
+                line=op_tok.line, column=op_tok.column, left=expr, op=op_tok.lexeme, right=right
+            )
+        return expr
+
+    def _parse_factor(self) -> ExprNode:
+        expr = self._parse_unary()
+        while self._current().type == TokenType.OP_ARIT and self._current().lexeme in (
+            "*",
+            "/",
+            "%",
+        ):
+            op_tok = self._advance()
+            right = self._parse_unary()
+            expr = BinOpNode(
+                line=op_tok.line, column=op_tok.column, left=expr, op=op_tok.lexeme, right=right
+            )
+        return expr
+
+    def _parse_unary(self) -> ExprNode:
+        if self._match(TokenType.OP_ARIT, "-") or self._match(TokenType.OP_LOG, "no"):
+            op_tok = self._advance()
+            operand = self._parse_unary()
+            return UnaryOpNode(
+                line=op_tok.line, column=op_tok.column, op=op_tok.lexeme, operand=operand
+            )
+        return self._parse_primary()
+
+    def _parse_primary(self) -> ExprNode:
+        tok = self._current()
+        if tok.type == TokenType.LIT_INT:
+            self._advance()
+            return LiteralNode(tok.line, tok.column, int(tok.lexeme), "entero")
+        if tok.type == TokenType.LIT_REAL:
+            self._advance()
+            return LiteralNode(tok.line, tok.column, float(tok.lexeme), "real")
+        if tok.type == TokenType.LIT_BOOL:
+            self._advance()
+            return LiteralNode(tok.line, tok.column, tok.lexeme == "verdadero", "booleano")
+        if tok.type == TokenType.LIT_STR:
+            self._advance()
+            return LiteralNode(tok.line, tok.column, tok.lexeme[1:-1], "texto")
+        if tok.type == TokenType.CONST_TECLA:
+            self._advance()
+            return LiteralNode(tok.line, tok.column, tok.lexeme, "tecla")
+        if tok.type == TokenType.ID:
+            self._advance()
+            return IdentifierNode(tok.line, tok.column, tok.lexeme)
+        if self._match(TokenType.DELIM, "("):
+            self._advance()
+            expr = self._parse_expr()
+            self._expect(TokenType.DELIM, ")")
+            return expr
+
+        raise SyntaxErrorLudus(
+            "S008",
+            f"Expresión inválida cerca de {tok.lexeme!r}.",
+            tok.line,
+            tok.column,
+        )
+
+
+def parse(tokens: list[Token]) -> ProgramNode:
+    """Función auxiliar para construir el AST a partir de una lista de tokens."""
+    return Parser(tokens).parse()
+</file>
+
+<file path="src/ludus/runtime/__init__.py">
+"""Módulo de ejecución (Runtime) 2D: motor de eventos, físicas y renderizado."""
+
+from ludus.runtime.engine import GameEngine
+from ludus.runtime.physics import ActorState, apply_impulse, check_aabb_collision, move_actor
+from ludus.runtime.renderer import HeadlessRenderer, PygameRenderer, Renderer
+
+__all__ = [
+    "ActorState",
+    "GameEngine",
+    "HeadlessRenderer",
+    "PygameRenderer",
+    "Renderer",
+    "apply_impulse",
+    "check_aabb_collision",
+    "move_actor",
+]
+</file>
+
+<file path="src/ludus/runtime/engine.py">
+"""Motor principal (Game Loop) y despachador reactivo de eventos de Ludus-DSL."""
+
+from ludus.core.errors import RuntimeErrorLudus
+from ludus.core.symbol_table import LudusValue, SymbolTable
+from ludus.parser.ast_nodes import (
+    AccionNode,
+    ActorNode,
+    AsignacionNode,
+    BinOpNode,
+    CondicionalNode,
+    ExprNode,
+    IdentifierNode,
+    LiteralNode,
+    ProgramNode,
+    StmtNode,
+    UnaryOpNode,
+)
+from ludus.runtime.physics import (
+    ActorState,
+    apply_impulse,
+    check_aabb_collision,
+    move_actor,
+    step_physics,
+)
+from ludus.runtime.renderer import HeadlessRenderer, Renderer
+
+
+class GameEngine:
+    """Ejecuta el AST validado mediante un bucle de eventos y físicas 2D."""
+
+    def __init__(
+        self,
+        program: ProgramNode,
+        symbol_table: SymbolTable,
+        renderer: Renderer | None = None,
+    ) -> None:
+        self.program = program
+        self.symbol_table = symbol_table
+        self.renderer: Renderer = renderer if renderer is not None else HeadlessRenderer()
+        self.actor_nodes: dict[str, ActorNode] = {a.name: a for a in program.actors}
+        self.actors: dict[str, ActorState] = {}
+        self.output_log: list[str] = []
+        self._init_actors()
+
+    def _init_actors(self) -> None:
+        for actor_name, scope in self.symbol_table.actors.items():
+            props = {name: sym.initial_value for name, sym in scope.properties.items()}
+            self.actors[actor_name] = ActorState(name=actor_name, properties=props)
+
+    def start(self) -> None:
+        """Dispara las reglas `al_iniciar` de todos los actores."""
+        for actor_name, actor_node in self.actor_nodes.items():
+            state = self.actors[actor_name]
+            if not state.alive:
+                continue
+            for rule in actor_node.rules:
+                if rule.event_name == "al_iniciar":
+                    self._execute_block(state, rule.body)
+
+    def step(self, pressed_keys: set[str] | None = None) -> None:
+        """Avanza un fotograma: teclado, actualización, físicas, colisiones y render."""
+        keys = pressed_keys or set()
+
+        for actor_name, actor_node in self.actor_nodes.items():
+            state = self.actors[actor_name]
+            if not state.alive:
+                continue
+            for rule in actor_node.rules:
+                if rule.event_name == "al_presionar" and rule.event_arg in keys:
+                    self._execute_block(state, rule.body)
+                elif rule.event_name == "al_actualizar":
+                    self._execute_block(state, rule.body)
+
+        actor_list = list(self.actors.values())
+        step_physics(actor_list)
+
+        # Detección de colisiones AABB y despacho de `al_colisionar(Actor)`
+        for actor_name, actor_node in self.actor_nodes.items():
+            state = self.actors[actor_name]
+            if not state.alive:
+                continue
+            for rule in actor_node.rules:
+                if rule.event_name == "al_colisionar" and rule.event_arg is not None:
+                    other = self.actors.get(rule.event_arg)
+                    if other is not None and check_aabb_collision(state, other):
+                        self._execute_block(state, rule.body)
+
+        self.renderer.render_frame(actor_list)
+
+    def run(self, max_frames: int | None = None) -> None:
+        """Ejecuta el bucle principal del juego hasta cerrar o alcanzar `max_frames`."""
+        self.start()
+        frame = 0
+        try:
+            while max_frames is None or frame < max_frames:
+                keep_running, keys = self.renderer.poll_events()
+                if not keep_running:
+                    break
+                self.step(keys)
+                frame += 1
+        finally:
+            self.renderer.close()
+
+    def _execute_block(self, actor: ActorState, stmts: tuple[StmtNode, ...]) -> None:
+        for stmt in stmts:
+            if not actor.alive:
+                return
+            self._execute_stmt(actor, stmt)
+
+    def _execute_stmt(self, actor: ActorState, stmt: StmtNode) -> None:
+        if isinstance(stmt, AsignacionNode):
+            actor.properties[stmt.target] = self._eval_expr(actor, stmt.value)
+            return
+
+        if isinstance(stmt, CondicionalNode):
+            if bool(self._eval_expr(actor, stmt.condition)):
+                self._execute_block(actor, stmt.then_body)
+            elif stmt.else_body:
+                self._execute_block(actor, stmt.else_body)
+            return
+
+        if isinstance(stmt, AccionNode):
+            self._execute_action(actor, stmt)
+
+    def _execute_action(self, actor: ActorState, action: AccionNode) -> None:
+        if action.action_name == "aplicar_impulso":
+            ix = float(self._eval_expr(actor, action.args[0]))
+            iy = float(self._eval_expr(actor, action.args[1]))
+            apply_impulse(actor, ix, iy)
+        elif action.action_name == "mover":
+            dx = float(self._eval_expr(actor, action.args[0]))
+            dy = float(self._eval_expr(actor, action.args[1]))
+            move_actor(actor, dx, dy)
+        elif action.action_name == "destruir":
+            target_node = action.args[0]
+            assert isinstance(target_node, IdentifierNode)
+            target_actor = self.actors.get(target_node.name)
+            if target_actor is not None:
+                target_actor.alive = False
+        elif action.action_name == "imprimir":
+            val = self._eval_expr(actor, action.args[0])
+            text = "verdadero" if val is True else ("falso" if val is False else str(val))
+            self.output_log.append(text)
+            print(text)
+
+    def _eval_expr(self, actor: ActorState, expr: ExprNode) -> LudusValue:
+        if isinstance(expr, LiteralNode):
+            return expr.value
+
+        if isinstance(expr, IdentifierNode):
+            if expr.name not in actor.properties:
+                raise RuntimeErrorLudus(
+                    "RUN001",
+                    f"Propiedad '{expr.name}' no encontrada en '{actor.name}'.",
+                    expr.line,
+                    expr.column,
+                )
+            return actor.properties[expr.name]
+
+        if isinstance(expr, UnaryOpNode):
+            val = self._eval_expr(actor, expr.operand)
+            if expr.op == "-" and isinstance(val, (int, float)) and not isinstance(val, bool):
+                return -val
+            if expr.op == "no":
+                return not bool(val)
+
+        if isinstance(expr, BinOpNode):
+            left = self._eval_expr(actor, expr.left)
+            if expr.op in ("&&", "y"):
+                return bool(left) and bool(self._eval_expr(actor, expr.right))
+            if expr.op in ("||", "o"):
+                return bool(left) or bool(self._eval_expr(actor, expr.right))
+
+            right = self._eval_expr(actor, expr.right)
+            if expr.op == "+":
+                return left + right  # type: ignore[operator]
+            if expr.op == "-":
+                return left - right  # type: ignore[operator]
+            if expr.op == "*":
+                return left * right  # type: ignore[operator]
+            if expr.op == "/":
+                if right == 0:
+                    raise RuntimeErrorLudus("RUN002", "División por cero.", expr.line, expr.column)
+                return left / right  # type: ignore[operator]
+            if expr.op == "%":
+                if right == 0:
+                    raise RuntimeErrorLudus("RUN002", "Módulo por cero.", expr.line, expr.column)
+                return left % right  # type: ignore[operator]
+            if expr.op == "==":
+                return left == right
+            if expr.op == "!=":
+                return left != right
+            if expr.op == "<":
+                return left < right  # type: ignore[operator]
+            if expr.op == "<=":
+                return left <= right  # type: ignore[operator]
+            if expr.op == ">":
+                return left > right  # type: ignore[operator]
+            if expr.op == ">=":
+                return left >= right  # type: ignore[operator]
+
+        raise RuntimeErrorLudus("RUN003", "Expresión no evaluable.", expr.line, expr.column)
+</file>
+
+<file path="src/ludus/runtime/physics.py">
+"""Primitivas de físicas 2D y detección de colisiones AABB para Ludus-DSL."""
+
+from dataclasses import dataclass, field
+
+from ludus.core.symbol_table import LudusValue
+
+
+@dataclass
+class ActorState:
+    """Estado dinámico en tiempo de ejecución de un Actor."""
+
+    name: str
+    properties: dict[str, LudusValue] = field(default_factory=dict)
+    vx: float = 0.0
+    vy: float = 0.0
+    alive: bool = True
+
+    @property
+    def x(self) -> float:
+        val = self.properties.get("x", 0.0)
+        return float(val) if isinstance(val, (int, float)) and not isinstance(val, bool) else 0.0
+
+    @x.setter
+    def x(self, value: float) -> None:
+        self.properties["x"] = int(value) if isinstance(self.properties.get("x"), int) else value
+
+    @property
+    def y(self) -> float:
+        val = self.properties.get("y", 0.0)
+        return float(val) if isinstance(val, (int, float)) and not isinstance(val, bool) else 0.0
+
+    @y.setter
+    def y(self, value: float) -> None:
+        self.properties["y"] = int(value) if isinstance(self.properties.get("y"), int) else value
+
+    @property
+    def width(self) -> float:
+        val = self.properties.get("ancho", 40.0)
+        return float(val) if isinstance(val, (int, float)) and not isinstance(val, bool) else 40.0
+
+    @property
+    def height(self) -> float:
+        val = self.properties.get("alto", 40.0)
+        return float(val) if isinstance(val, (int, float)) and not isinstance(val, bool) else 40.0
+
+    @property
+    def gravity(self) -> float:
+        val = self.properties.get("gravedad", 0.0)
+        return float(val) if isinstance(val, (int, float)) and not isinstance(val, bool) else 0.0
+
+
+def check_aabb_collision(a: ActorState, b: ActorState) -> bool:
+    """Detección de colisión Axis-Aligned Bounding Box (AABB) entre dos actores."""
+    if not a.alive or not b.alive or a is b:
+        return False
+    return (
+        a.x < b.x + b.width
+        and a.x + a.width > b.x
+        and a.y < b.y + b.height
+        and a.y + a.height > b.y
+    )
+
+
+def apply_impulse(actor: ActorState, ix: float, iy: float) -> None:
+    """Aplica un impulso instantáneo a la velocidad del actor."""
+    actor.vx += ix
+    actor.vy += iy
+
+
+def move_actor(actor: ActorState, dx: float, dy: float) -> None:
+    """Desplaza directamente la posición (x, y) del actor."""
+    actor.x = actor.x + dx
+    actor.y = actor.y + dy
+
+
+def step_physics(actors: list[ActorState], ground_y: float = 540.0) -> None:
+    """Actualiza gravedad, velocidades y contacto con el suelo para todos los actores."""
+    for actor in actors:
+        if not actor.alive:
+            continue
+        if actor.gravity != 0.0:
+            actor.vy += actor.gravity
+        if actor.vx != 0.0 or actor.vy != 0.0:
+            actor.x = actor.x + actor.vx
+            actor.y = actor.y + actor.vy
+            # Fricción horizontal suave
+            actor.vx *= 0.85
+            if abs(actor.vx) < 0.05:
+                actor.vx = 0.0
+
+        # Suelo por defecto para juegos de plataforma
+        if actor.gravity != 0.0 and actor.y + actor.height >= ground_y:
+            actor.y = ground_y - actor.height
+            actor.vy = 0.0
+            if "en_suelo" in actor.properties:
+                actor.properties["en_suelo"] = True
+</file>
+
+<file path="src/ludus/runtime/renderer.py">
+"""Renderizador 2D con soporte Pygame-CE y modo Headless para pruebas."""
+
+from typing import Protocol
+
+from ludus.runtime.physics import ActorState
+
+_COLOR_PALETTE: list[tuple[int, int, int]] = [
+    (66, 135, 245),   # Azul
+    (245, 197, 66),   # Dorado
+    (235, 64, 52),    # Rojo
+    (76, 209, 55),    # Verde
+    (155, 89, 182),   # Púrpura
+]
+
+
+class Renderer(Protocol):
+    """Interfaz común para renderizadores gráficos o simulados."""
+
+    def poll_events(self) -> tuple[bool, set[str]]:
+        """Retorna (continuar_ejecucion, conjunto_de_teclas_presionadas)."""
+        ...
+
+    def render_frame(self, actors: list[ActorState]) -> None:
+        """Dibuja el estado actual de los actores."""
+        ...
+
+    def close(self) -> None:
+        """Libera recursos gráficos."""
+        ...
+
+
+class HeadlessRenderer:
+    """Renderizador sin ventana para pruebas automatizadas y entornos sin GUI."""
+
+    def __init__(self) -> None:
+        self.frames_rendered = 0
+        self.injected_keys: set[str] = set()
+        self.closed = False
+
+    def poll_events(self) -> tuple[bool, set[str]]:
+        return (not self.closed, set(self.injected_keys))
+
+    def render_frame(self, actors: list[ActorState]) -> None:
+        self.frames_rendered += 1
+
+    def close(self) -> None:
+        self.closed = True
+
+
+class PygameRenderer:
+    """Renderizador en tiempo real usando Pygame-CE."""
+
+    def __init__(self, width: int = 800, height: int = 600, title: str = "Ludus-DSL") -> None:
+        import pygame
+
+        self._pygame = pygame
+        pygame.init()
+        self._screen = pygame.display.set_mode((width, height))
+        pygame.display.set_caption(title)
+        self._clock = pygame.time.Clock()
+        self._key_map: dict[int, str] = {
+            pygame.K_SPACE: "TECLA_ESPACIO",
+            pygame.K_LEFT: "TECLA_IZQUIERDA",
+            pygame.K_RIGHT: "TECLA_DERECHA",
+            pygame.K_UP: "TECLA_ARRIBA",
+            pygame.K_DOWN: "TECLA_ABAJO",
+            pygame.K_w: "TECLA_W",
+            pygame.K_a: "TECLA_A",
+            pygame.K_s: "TECLA_S",
+            pygame.K_d: "TECLA_D",
+        }
+
+    def poll_events(self) -> tuple[bool, set[str]]:
+        for event in self._pygame.event.get():
+            if event.type == self._pygame.QUIT:
+                return (False, set())
+        pressed = self._pygame.key.get_pressed()
+        active_keys = {
+            name for key_code, name in self._key_map.items() if pressed[key_code]
+        }
+        return (True, active_keys)
+
+    def render_frame(self, actors: list[ActorState]) -> None:
+        self._screen.fill((24, 26, 32))
+        for idx, actor in enumerate(actors):
+            if not actor.alive:
+                continue
+            color = _COLOR_PALETTE[idx % len(_COLOR_PALETTE)]
+            rect = self._pygame.Rect(
+                int(actor.x), int(actor.y), int(actor.width), int(actor.height)
+            )
+            self._pygame.draw.rect(self._screen, color, rect)
+        self._pygame.display.flip()
+        self._clock.tick(60)
+
+    def close(self) -> None:
+        self._pygame.quit()
+</file>
+
+<file path="src/ludus/semantic/__init__.py">
+"""Módulo de análisis semántico para verificación de tipos y reglas del dominio."""
+
+from ludus.semantic.analyzer import SemanticAnalyzer, analyze
+
+__all__ = ["SemanticAnalyzer", "analyze"]
+</file>
+
+<file path="src/ludus/semantic/analyzer.py">
+"""Analizador Semántico de Ludus-DSL: verificación de tipos, ámbitos y dominio."""
+
+from ludus.core.errors import SemanticError
+from ludus.core.symbol_table import ActorScope, LudusValue, PropertySymbol, SymbolTable
+from ludus.parser.ast_nodes import (
+    AccionNode,
+    ActorNode,
+    AsignacionNode,
+    BinOpNode,
+    CondicionalNode,
+    ExprNode,
+    IdentifierNode,
+    LiteralNode,
+    ProgramNode,
+    PropiedadNode,
+    ReglaNode,
+    StmtNode,
+    UnaryOpNode,
+)
+
+NUMERIC_TYPES = frozenset({"entero", "real"})
+
+
+def _is_compatible(expected: str, actual: str) -> bool:
+    """Verifica compatibilidad de tipos (permite promoción entero -> real)."""
+    if expected == actual:
+        return True
+    return expected == "real" and actual == "entero"
+
+
+class SemanticAnalyzer:
+    """Valida el AST completo y construye la Tabla de Símbolos verificada."""
+
+    def __init__(self) -> None:
+        self.symbol_table = SymbolTable()
+
+    def analyze(self, program: ProgramNode) -> SymbolTable:
+        """Ejecuta dos pasadas: registro de símbolos y validación de reglas/tipos."""
+        # Pasada 1: Registrar todos los actores y sus propiedades
+        for actor in program.actors:
+            scope = self.symbol_table.define_actor(actor.name, actor.line, actor.column)
+            for prop in actor.properties:
+                self._register_property(scope, prop)
+
+        # Pasada 2: Validar reglas, sentencias y referencias cruzadas entre actores
+        for actor in program.actors:
+            scope = self.symbol_table.resolve_actor(actor.name)
+            assert scope is not None
+            for rule in actor.rules:
+                self._validate_rule(scope, rule)
+
+        return self.symbol_table
+
+    def _register_property(self, scope: ActorScope, prop: PropiedadNode) -> None:
+        expr_type = self._infer_expr_type(scope, prop.initial_value)
+        if not _is_compatible(prop.data_type, expr_type):
+            raise SemanticError(
+                "SEM003",
+                f"Incompatibilidad de tipos en propiedad '{prop.name}': "
+                f"se esperaba '{prop.data_type}', se obtuvo '{expr_type}'.",
+                prop.line,
+                prop.column,
+            )
+        initial_val = self._eval_constant_expr(prop.initial_value)
+        if prop.data_type == "real" and isinstance(initial_val, int):
+            initial_val = float(initial_val)
+        scope.define_property(
+            PropertySymbol(
+                name=prop.name,
+                data_type=prop.data_type,
+                initial_value=initial_val,
+                line=prop.line,
+                column=prop.column,
+            )
+        )
+
+    def _eval_constant_expr(self, expr: ExprNode) -> LudusValue:
+        if isinstance(expr, LiteralNode):
+            return expr.value
+        if isinstance(expr, UnaryOpNode) and expr.op == "-":
+            val = self._eval_constant_expr(expr.operand)
+            if isinstance(val, (int, float)) and not isinstance(val, bool):
+                return -val
+        raise SemanticError(
+            "SEM008",
+            "El valor inicial de una propiedad debe ser un literal constante.",
+            expr.line,
+            expr.column,
+        )
+
+    def _validate_rule(self, scope: ActorScope, rule: ReglaNode) -> None:
+        if rule.event_name == "al_presionar":
+            if rule.event_arg is None or not rule.event_arg.startswith("TECLA_"):
+                raise SemanticError(
+                    "SEM009",
+                    "El evento 'al_presionar' requiere una constante de tecla (ej. TECLA_ESPACIO).",
+                    rule.line,
+                    rule.column,
+                )
+        elif rule.event_name == "al_colisionar":
+            if rule.event_arg is None or not self.symbol_table.has_actor(rule.event_arg):
+                raise SemanticError(
+                    "SEM006",
+                    f"El actor '{rule.event_arg}' referenciado en 'al_colisionar' no existe.",
+                    rule.line,
+                    rule.column,
+                )
+        elif rule.event_name in ("al_iniciar", "al_actualizar") and rule.event_arg is not None:
+            raise SemanticError(
+                "SEM010",
+                f"El evento '{rule.event_name}' no acepta argumentos.",
+                rule.line,
+                rule.column,
+            )
+
+        for stmt in rule.body:
+            self._validate_stmt(scope, stmt)
+
+    def _validate_stmt(self, scope: ActorScope, stmt: StmtNode) -> None:
+        if isinstance(stmt, AsignacionNode):
+            prop = scope.resolve_property(stmt.target)
+            if prop is None:
+                raise SemanticError(
+                    "SEM004",
+                    f"La propiedad '{stmt.target}' no está declarada en el actor '{scope.name}'.",
+                    stmt.line,
+                    stmt.column,
+                )
+            val_type = self._infer_expr_type(scope, stmt.value)
+            if not _is_compatible(prop.data_type, val_type):
+                raise SemanticError(
+                    "SEM003",
+                    f"No se puede asignar tipo '{val_type}' a '{stmt.target}' ({prop.data_type}).",
+                    stmt.line,
+                    stmt.column,
+                )
+            return
+
+        if isinstance(stmt, CondicionalNode):
+            cond_type = self._infer_expr_type(scope, stmt.condition)
+            if cond_type != "booleano":
+                raise SemanticError(
+                    "SEM005",
+                    f"La condición en 'si (...)' debe evaluar a 'booleano', no '{cond_type}'.",
+                    stmt.condition.line,
+                    stmt.condition.column,
+                )
+            for sub in stmt.then_body:
+                self._validate_stmt(scope, sub)
+            for sub in stmt.else_body:
+                self._validate_stmt(scope, sub)
+            return
+
+        if isinstance(stmt, AccionNode):
+            self._validate_action(scope, stmt)
+
+    def _validate_action(self, scope: ActorScope, action: AccionNode) -> None:
+        if action.action_name in ("aplicar_impulso", "mover"):
+            if len(action.args) != 2:
+                raise SemanticError(
+                    "SEM007",
+                    f"La acción '{action.action_name}' requiere exactamente 2 argumentos numéricos.",
+                    action.line,
+                    action.column,
+                )
+            for arg in action.args:
+                arg_type = self._infer_expr_type(scope, arg)
+                if arg_type not in NUMERIC_TYPES:
+                    raise SemanticError(
+                        "SEM007",
+                        f"Los argumentos de '{action.action_name}' deben ser numéricos "
+                        f"(entero o real), se obtuvo '{arg_type}'.",
+                        arg.line,
+                        arg.column,
+                    )
+            return
+
+        if action.action_name == "destruir":
+            if len(action.args) != 1 or not isinstance(action.args[0], IdentifierNode):
+                raise SemanticError(
+                    "SEM006",
+                    "La acción 'destruir' requiere exactamente un nombre de actor.",
+                    action.line,
+                    action.column,
+                )
+            target_actor = action.args[0].name
+            if not self.symbol_table.has_actor(target_actor):
+                raise SemanticError(
+                    "SEM006",
+                    f"El actor '{target_actor}' referenciado en 'destruir' no existe.",
+                    action.args[0].line,
+                    action.args[0].column,
+                )
+            return
+
+        if action.action_name == "imprimir":
+            if len(action.args) != 1:
+                raise SemanticError(
+                    "SEM007",
+                    "La acción 'imprimir' requiere exactamente 1 argumento.",
+                    action.line,
+                    action.column,
+                )
+            self._infer_expr_type(scope, action.args[0])
+
+    def _infer_expr_type(self, scope: ActorScope, expr: ExprNode) -> str:
+        if isinstance(expr, LiteralNode):
+            return expr.literal_type
+
+        if isinstance(expr, IdentifierNode):
+            prop = scope.resolve_property(expr.name)
+            if prop is None:
+                raise SemanticError(
+                    "SEM004",
+                    f"Identificador '{expr.name}' no declarado en el actor '{scope.name}'.",
+                    expr.line,
+                    expr.column,
+                )
+            return prop.data_type
+
+        if isinstance(expr, UnaryOpNode):
+            op_type = self._infer_expr_type(scope, expr.operand)
+            if expr.op == "-":
+                if op_type not in NUMERIC_TYPES:
+                    raise SemanticError(
+                        "SEM003",
+                        f"El operador unario '-' requiere tipo numérico, no '{op_type}'.",
+                        expr.line,
+                        expr.column,
+                    )
+                return op_type
+            if expr.op == "no":
+                if op_type != "booleano":
+                    raise SemanticError(
+                        "SEM003",
+                        f"El operador 'no' requiere tipo 'booleano', no '{op_type}'.",
+                        expr.line,
+                        expr.column,
+                    )
+                return "booleano"
+
+        if isinstance(expr, BinOpNode):
+            left_t = self._infer_expr_type(scope, expr.left)
+            right_t = self._infer_expr_type(scope, expr.right)
+
+            if expr.op in ("+", "-", "*", "/", "%"):
+                if left_t not in NUMERIC_TYPES or right_t not in NUMERIC_TYPES:
+                    raise SemanticError(
+                        "SEM003",
+                        f"Operación aritmética '{expr.op}' inválida entre '{left_t}' y '{right_t}'.",
+                        expr.line,
+                        expr.column,
+                    )
+                return "real" if ("real" in (left_t, right_t) or expr.op == "/") else "entero"
+
+            if expr.op in ("<", "<=", ">", ">="):
+                if left_t not in NUMERIC_TYPES or right_t not in NUMERIC_TYPES:
+                    raise SemanticError(
+                        "SEM003",
+                        f"Comparación '{expr.op}' inválida entre '{left_t}' y '{right_t}'.",
+                        expr.line,
+                        expr.column,
+                    )
+                return "booleano"
+
+            if expr.op in ("==", "!="):
+                if not (_is_compatible(left_t, right_t) or _is_compatible(right_t, left_t)):
+                    raise SemanticError(
+                        "SEM003",
+                        f"No se pueden comparar tipos incompatibles '{left_t}' y '{right_t}'.",
+                        expr.line,
+                        expr.column,
+                    )
+                return "booleano"
+
+            if expr.op in ("&&", "||", "y", "o"):
+                if left_t != "booleano" or right_t != "booleano":
+                    raise SemanticError(
+                        "SEM003",
+                        f"Operador lógico '{expr.op}' requiere operandos 'booleano'.",
+                        expr.line,
+                        expr.column,
+                    )
+                return "booleano"
+
+        raise SemanticError(
+            "SEM003",
+            "No se pudo inferir el tipo de la expresión.",
+            expr.line,
+            expr.column,
+        )
+
+
+def analyze(program: ProgramNode) -> SymbolTable:
+    """Función auxiliar para ejecutar el análisis semántico completo."""
+    return SemanticAnalyzer().analyze(program)
+</file>
+
+<file path="src/ludus/__init__.py">
+"""Ludus-DSL: Lenguaje Unificado Didáctico para Unidades y Sprites."""
+
+__version__ = "0.1.0"
+</file>
+
+<file path="src/ludus/main.py">
+"""Punto de entrada CLI de Ludus-DSL (`ludus run`, `ludus lex`, `ludus ast`, `ludus check`)."""
+
+import argparse
+from pathlib import Path
+import sys
+
+from ludus.core.errors import LudusError
+from ludus.lexer.scanner import tokenize
+from ludus.parser.ast_nodes import (
+    AccionNode,
+    ActorNode,
+    AsignacionNode,
+    CondicionalNode,
+    ProgramNode,
+)
+from ludus.parser.parser import parse
+from ludus.runtime.engine import GameEngine
+from ludus.runtime.renderer import HeadlessRenderer, PygameRenderer
+from ludus.semantic.analyzer import analyze
+
+
+def _read_source(file_path: Path) -> str:
+    if not file_path.exists():
+        print(f"Error: no se encontró el archivo '{file_path}'.", file=sys.stderr)
+        raise SystemExit(1)
+    return file_path.read_text(encoding="utf-8")
+
+
+def _format_ast(program: ProgramNode) -> str:
+    lines: list[str] = ["ProgramNode"]
+    for actor in program.actors:
+        lines.append(f"  ActorNode({actor.name})")
+        for prop in actor.properties:
+            lines.append(f"    PropiedadNode({prop.data_type} {prop.name})")
+        for rule in actor.rules:
+            arg = f"({rule.event_arg})" if rule.event_arg else ""
+            lines.append(f"    ReglaNode({rule.event_name}{arg})")
+            for stmt in rule.body:
+                lines.append(_format_stmt(stmt, indent=6))
+    return "\n".join(lines)
+
+
+def _format_stmt(stmt: object, indent: int) -> str:
+    pad = " " * indent
+    if isinstance(stmt, AsignacionNode):
+        return f"{pad}AsignacionNode({stmt.target} = ...)"
+    if isinstance(stmt, AccionNode):
+        return f"{pad}AccionNode({stmt.action_name}, {len(stmt.args)} args)"
+    if isinstance(stmt, CondicionalNode):
+        return f"{pad}CondicionalNode(then={len(stmt.then_body)}, else={len(stmt.else_body)})"
+    return f"{pad}{type(stmt).__name__}"
+
+
+def cmd_lex(file_path: Path) -> None:
+    """Imprime la tabla de tokens generada por el AFD."""
+    source = _read_source(file_path)
+    tokens = tokenize(source)
+    try:
+        from rich.console import Console
+        from rich.table import Table
+
+        table = Table(title=f"Tokens Léxicos: {file_path.name}")
+        table.add_column("Línea", justify="right")
+        table.add_column("Col", justify="right")
+        table.add_column("Tipo", style="cyan")
+        table.add_column("Lexema", style="green")
+        for tok in tokens:
+            table.add_row(str(tok.line), str(tok.column), tok.type.name, repr(tok.lexeme))
+        Console().print(table)
+    except ImportError:
+        for tok in tokens:
+            print(f"{tok.line:>3}:{tok.column:<3} {tok.type.name:<14} {tok.lexeme!r}")
+
+
+def cmd_ast(file_path: Path) -> None:
+    """Genera e imprime el Árbol de Sintaxis Abstracta (AST)."""
+    source = _read_source(file_path)
+    tokens = tokenize(source)
+    program = parse(tokens)
+    print(_format_ast(program))
+
+
+def cmd_check(file_path: Path) -> None:
+    """Ejecuta las fases léxica, sintáctica y semántica sin abrir ventana."""
+    source = _read_source(file_path)
+    tokens = tokenize(source)
+    program = parse(tokens)
+    symtab = analyze(program)
+    print(f"Compilación exitosa: {len(symtab.actors)} actor(es) verificados.")
+
+
+def cmd_run(file_path: Path, headless: bool = False, max_frames: int | None = None) -> None:
+    """Compila y ejecuta un archivo `.lud` en el motor 2D."""
+    source = _read_source(file_path)
+    tokens = tokenize(source)
+    program = parse(tokens)
+    symtab = analyze(program)
+    renderer = HeadlessRenderer() if headless else PygameRenderer(title=f"Ludus - {file_path.name}")
+    engine = GameEngine(program, symtab, renderer=renderer)
+    engine.run(max_frames=max_frames)
+
+
+def _run_with_argparse(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="ludus", description="Compilador e intérprete Ludus-DSL")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    for name in ("lex", "ast", "check"):
+        p = sub.add_parser(name)
+        p.add_argument("file", type=Path)
+
+    p_run = sub.add_parser("run")
+    p_run.add_argument("file", type=Path)
+    p_run.add_argument("--headless", action="store_true")
+    p_run.add_argument("--max-frames", type=int, default=None)
+
+    args = parser.parse_args(argv)
+    try:
+        if args.command == "lex":
+            cmd_lex(args.file)
+        elif args.command == "ast":
+            cmd_ast(args.file)
+        elif args.command == "check":
+            cmd_check(args.file)
+        elif args.command == "run":
+            cmd_run(args.file, headless=args.headless, max_frames=args.max_frames)
+    except LudusError as exc:
+        print(f"Error de compilación: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def app() -> None:
+    """Punto de entrada principal (Typer + Rich si está disponible, o argparse)."""
+    try:
+        import typer
+
+        cli = typer.Typer(help="Ludus-DSL: Compilador didáctico y motor 2D.")
+
+        @cli.command("lex")
+        def _lex(file: Path) -> None:
+            try:
+                cmd_lex(file)
+            except LudusError as exc:
+                typer.echo(f"Error de compilación: {exc}", err=True)
+                raise typer.Exit(code=1) from exc
+
+        @cli.command("ast")
+        def _ast(file: Path) -> None:
+            try:
+                cmd_ast(file)
+            except LudusError as exc:
+                typer.echo(f"Error de compilación: {exc}", err=True)
+                raise typer.Exit(code=1) from exc
+
+        @cli.command("check")
+        def _check(file: Path) -> None:
+            try:
+                cmd_check(file)
+            except LudusError as exc:
+                typer.echo(f"Error de compilación: {exc}", err=True)
+                raise typer.Exit(code=1) from exc
+
+        @cli.command("run")
+        def _run(
+            file: Path,
+            headless: bool = typer.Option(False, help="Ejecuta sin ventana gráfica."),
+            max_frames: int | None = typer.Option(None, help="Límite de fotogramas."),
+        ) -> None:
+            try:
+                cmd_run(file, headless=headless, max_frames=max_frames)
+            except LudusError as exc:
+                typer.echo(f"Error de compilación: {exc}", err=True)
+                raise typer.Exit(code=1) from exc
+
+        cli()
+    except ImportError:
+        raise SystemExit(_run_with_argparse())
+
+
+if __name__ == "__main__":
+    app()
+</file>
+
+<file path="tests/test_lexer.py">
+"""Pruebas unitarias para el analizador léxico AFD (sin expresiones regulares)."""
+
+from pathlib import Path
+import unittest
+
+from ludus.core.errors import LexicalError
+from ludus.core.tokens import TokenType
+from ludus.lexer.dfa_table import DFAState, lookup_keyword
+from ludus.lexer.scanner import tokenize
+
+
+class TestLexer(unittest.TestCase):
+    def test_dfa_has_13_states(self) -> None:
+        self.assertEqual(len(DFAState), 13)
+        self.assertEqual([s.value for s in DFAState], [f"q{i}" for i in range(13)])
+
+    def test_keywords_o1_lookup(self) -> None:
+        self.assertEqual(lookup_keyword("actor"), TokenType.KW_ACTOR)
+        self.assertEqual(lookup_keyword("al_presionar"), TokenType.EVT_SYS)
+        self.assertEqual(lookup_keyword("aplicar_impulso"), TokenType.ACT_SYS)
+        self.assertEqual(lookup_keyword("TECLA_ESPACIO"), TokenType.CONST_TECLA)
+        self.assertEqual(lookup_keyword("verdadero"), TokenType.LIT_BOOL)
+        self.assertEqual(lookup_keyword("mi_variable"), TokenType.ID)
+
+    def test_maximal_munch_assign_vs_equality_and_slash_vs_comments(self) -> None:
+        source = "x = 10 / 2; // comentario\n/* bloque */ si (x == 5) {}"
+        tokens = tokenize(source)
+        types = [t.type for t in tokens]
+        self.assertEqual(
+            types,
+            [
+                TokenType.ID,
+                TokenType.OP_ASIG,
+                TokenType.LIT_INT,
+                TokenType.OP_ARIT,
+                TokenType.LIT_INT,
+                TokenType.DELIM,
+                TokenType.KW_SI,
+                TokenType.DELIM,
+                TokenType.ID,
+                TokenType.OP_REL,
+                TokenType.LIT_INT,
+                TokenType.DELIM,
+                TokenType.DELIM,
+                TokenType.DELIM,
+                TokenType.EOF,
+            ],
+        )
+
+    def test_zero_and_real_literals(self) -> None:
+        tokens = tokenize("0 0.5 123 45.67")
+        self.assertEqual(
+            [(t.type, t.lexeme) for t in tokens[:-1]],
+            [
+                (TokenType.LIT_INT, "0"),
+                (TokenType.LIT_REAL, "0.5"),
+                (TokenType.LIT_INT, "123"),
+                (TokenType.LIT_REAL, "45.67"),
+            ],
+        )
+
+    def test_error_l001_unclosed_block_comment(self) -> None:
+        with self.assertRaises(LexicalError) as ctx:
+            tokenize("actor A {} /* sin cerrar")
+        self.assertEqual(ctx.exception.code, "L001")
+
+    def test_error_l002_leading_zero(self) -> None:
+        with self.assertRaises(LexicalError) as ctx:
+            tokenize("propiedad entero x = 05;")
+        self.assertEqual(ctx.exception.code, "L002")
+
+    def test_error_l003_malformed_real(self) -> None:
+        with self.assertRaises(LexicalError) as ctx:
+            tokenize("propiedad real x = 5.;")
+        self.assertEqual(ctx.exception.code, "L003")
+
+    def test_error_l004_unclosed_string(self) -> None:
+        with self.assertRaises(LexicalError) as ctx:
+            tokenize('imprimir("hola);')
+        self.assertEqual(ctx.exception.code, "L004")
+
+    def test_error_l201_isolated_bang(self) -> None:
+        with self.assertRaises(LexicalError) as ctx:
+            tokenize("si (!x) {}")
+        self.assertEqual(ctx.exception.code, "L201")
+
+    def test_inequality_operator_valid(self) -> None:
+        tokens = tokenize("x != 0")
+        self.assertEqual(tokens[1].type, TokenType.OP_REL)
+        self.assertEqual(tokens[1].lexeme, "!=")
+
+    def test_example_canonical_file_tokenizes(self) -> None:
+        path = Path(__file__).resolve().parents[1] / "examples" / "juego_plataforma.lud"
+        tokens = tokenize(path.read_text(encoding="utf-8"))
+        self.assertEqual(tokens[-1].type, TokenType.EOF)
+        self.assertGreater(len(tokens), 50)
+</file>
+
+<file path="tests/test_parser.py">
+"""Pruebas unitarias para el analizador sintáctico descendente recursivo."""
+
+import unittest
+
+from ludus.core.errors import SyntaxErrorLudus
+from ludus.lexer.scanner import tokenize
+from ludus.parser.ast_nodes import (
+    AccionNode,
+    ActorNode,
+    AsignacionNode,
+    BinOpNode,
+    CondicionalNode,
+    ProgramNode,
+)
+from ludus.parser.parser import parse
+
+
+class TestParser(unittest.TestCase):
+    def test_parse_actor_properties_and_rules(self) -> None:
+        src = """
+        actor Jugador {
+            propiedad entero vidas = 3;
+            propiedad booleano en_suelo = verdadero;
+            regla al_presionar(TECLA_ESPACIO) {
+                si (en_suelo == verdadero) {
+                    aplicar_impulso(0, -12);
+                    en_suelo = falso;
+                } sino {
+                    vidas = vidas - 1;
+                }
+            }
+        }
+        """
+        ast = parse(tokenize(src))
+        self.assertIsInstance(ast, ProgramNode)
+        self.assertEqual(len(ast.actors), 1)
+        actor = ast.actors[0]
+        self.assertIsInstance(actor, ActorNode)
+        self.assertEqual(actor.name, "Jugador")
+        self.assertEqual(len(actor.properties), 2)
+        self.assertEqual(len(actor.rules), 1)
+
+        cond = actor.rules[0].body[0]
+        self.assertIsInstance(cond, CondicionalNode)
+        assert isinstance(cond, CondicionalNode)
+        self.assertIsInstance(cond.condition, BinOpNode)
+        self.assertIsInstance(cond.then_body[0], AccionNode)
+        self.assertIsInstance(cond.then_body[1], AsignacionNode)
+        self.assertIsInstance(cond.else_body[0], AsignacionNode)
+
+    def test_operator_precedence(self) -> None:
+        src = """
+        actor Calc {
+            propiedad entero r = 0;
+            regla al_iniciar {
+                r = 2 + 3 * 4;
+            }
+        }
+        """
+        ast = parse(tokenize(src))
+        assign = ast.actors[0].rules[0].body[0]
+        assert isinstance(assign, AsignacionNode)
+        expr = assign.value
+        assert isinstance(expr, BinOpNode)
+        self.assertEqual(expr.op, "+")
+        self.assertIsInstance(expr.right, BinOpNode)
+        assert isinstance(expr.right, BinOpNode)
+        self.assertEqual(expr.right.op, "*")
+
+    def test_syntax_error_missing_semicolon(self) -> None:
+        src = """
+        actor Jugador {
+            propiedad entero x = 10
+        }
+        """
+        with self.assertRaises(SyntaxErrorLudus) as ctx:
+            parse(tokenize(src))
+        self.assertEqual(ctx.exception.code, "S001")
+
+    def test_syntax_error_empty_program(self) -> None:
+        with self.assertRaises(SyntaxErrorLudus) as ctx:
+            parse(tokenize(""))
+        self.assertEqual(ctx.exception.code, "S002")
+</file>
+
+<file path="tests/test_runtime.py">
+"""Pruebas de integración para físicas 2D, colisiones AABB y GameEngine."""
+
+import unittest
+
+from ludus.lexer.scanner import tokenize
+from ludus.parser.parser import parse
+from ludus.runtime.engine import GameEngine
+from ludus.runtime.physics import ActorState, check_aabb_collision
+from ludus.runtime.renderer import HeadlessRenderer
+from ludus.semantic.analyzer import analyze
+
+
+class TestRuntime(unittest.TestCase):
+    def test_aabb_collision(self) -> None:
+        a = ActorState("A", {"x": 0, "y": 0, "ancho": 40, "alto": 40})
+        b = ActorState("B", {"x": 20, "y": 20, "ancho": 40, "alto": 40})
+        c = ActorState("C", {"x": 100, "y": 100, "ancho": 40, "alto": 40})
+        self.assertTrue(check_aabb_collision(a, b))
+        self.assertFalse(check_aabb_collision(a, c))
+
+    def test_engine_executes_rules_movement_and_collision(self) -> None:
+        src = """
+        actor Jugador {
+            propiedad entero x = 0;
+            propiedad entero y = 0;
+            propiedad entero ancho = 40;
+            propiedad entero alto = 40;
+            propiedad entero puntos = 0;
+            propiedad booleano en_suelo = verdadero;
+
+            regla al_iniciar {
+                imprimir("inicio");
+            }
+
+            regla al_presionar(TECLA_DERECHA) {
+                mover(30, 0);
+            }
+
+            regla al_presionar(TECLA_ESPACIO) {
+                si (en_suelo) {
+                    aplicar_impulso(0, -10);
+                    en_suelo = falso;
+                }
+            }
+
+            regla al_colisionar(Gema) {
+                destruir(Gema);
+                puntos = puntos + 10;
+            }
+        }
+
+        actor Gema {
+            propiedad entero x = 35;
+            propiedad entero y = 0;
+            propiedad entero ancho = 20;
+            propiedad entero alto = 20;
+        }
+        """
+        program = parse(tokenize(src))
+        symtab = analyze(program)
+        renderer = HeadlessRenderer()
+        engine = GameEngine(program, symtab, renderer=renderer)
+
+        engine.start()
+        self.assertEqual(engine.output_log, ["inicio"])
+
+        # Antes de moverse no colisionan (x=0..40 vs 35..55? Sí colisionarían si x=0..40,
+        # así que movemos a x=30 primero y comprobamos)
+        engine.step({"TECLA_DERECHA"})
+        jugador = engine.actors["Jugador"]
+        gema = engine.actors["Gema"]
+
+        self.assertEqual(jugador.x, 30.0)
+        self.assertFalse(gema.alive)
+        self.assertEqual(jugador.properties["puntos"], 10)
+        self.assertEqual(renderer.frames_rendered, 1)
+
+        # Probar impulso con TECLA_ESPACIO
+        engine.step({"TECLA_ESPACIO"})
+        self.assertFalse(jugador.properties["en_suelo"])
+        self.assertLess(jugador.y, 0.0)
+
+    def test_engine_run_headless_max_frames(self) -> None:
+        src = """
+        actor Pong {
+            propiedad entero x = 10;
+            regla al_actualizar {
+                mover(2, 0);
+            }
+        }
+        """
+        program = parse(tokenize(src))
+        symtab = analyze(program)
+        renderer = HeadlessRenderer()
+        engine = GameEngine(program, symtab, renderer=renderer)
+        engine.run(max_frames=5)
+
+        self.assertEqual(engine.actors["Pong"].x, 20.0)
+        self.assertEqual(renderer.frames_rendered, 5)
+        self.assertTrue(renderer.closed)
+</file>
+
+<file path="tests/test_semantic.py">
+"""Pruebas unitarias para el analizador semántico y tabla de símbolos."""
+
+from pathlib import Path
+import unittest
+
+from ludus.core.errors import SemanticError
+from ludus.lexer.scanner import tokenize
+from ludus.parser.parser import parse
+from ludus.semantic.analyzer import analyze
+
+
+class TestSemantic(unittest.TestCase):
+    def test_valid_examples_pass_semantic_analysis(self) -> None:
+        examples_dir = Path(__file__).resolve().parents[1] / "examples"
+        for name in ("juego_plataforma.lud", "pong_basico.lud"):
+            src = (examples_dir / name).read_text(encoding="utf-8")
+            symtab = analyze(parse(tokenize(src)))
+            self.assertGreaterEqual(len(symtab.actors), 2)
+
+    def test_reject_bool_assigned_to_int(self) -> None:
+        src = """
+        actor Jugador {
+            propiedad entero vidas = 3;
+            regla al_iniciar {
+                vidas = verdadero;
+            }
+        }
+        """
+        with self.assertRaises(SemanticError) as ctx:
+            analyze(parse(tokenize(src)))
+        self.assertEqual(ctx.exception.code, "SEM003")
+
+    def test_reject_int_assigned_to_bool(self) -> None:
+        src = """
+        actor Jugador {
+            propiedad booleano en_suelo = verdadero;
+            regla al_iniciar {
+                en_suelo = 15;
+            }
+        }
+        """
+        with self.assertRaises(SemanticError) as ctx:
+            analyze(parse(tokenize(src)))
+        self.assertEqual(ctx.exception.code, "SEM003")
+
+    def test_reject_non_boolean_condition(self) -> None:
+        src = """
+        actor Jugador {
+            propiedad entero vidas = 3;
+            regla al_iniciar {
+                si (vidas) {
+                    mover(1, 0);
+                }
+            }
+        }
+        """
+        with self.assertRaises(SemanticError) as ctx:
+            analyze(parse(tokenize(src)))
+        self.assertEqual(ctx.exception.code, "SEM005")
+
+    def test_reject_non_numeric_impulse_args(self) -> None:
+        src = """
+        actor Jugador {
+            propiedad booleano listo = verdadero;
+            regla al_iniciar {
+                aplicar_impulso(listo, 0);
+            }
+        }
+        """
+        with self.assertRaises(SemanticError) as ctx:
+            analyze(parse(tokenize(src)))
+        self.assertEqual(ctx.exception.code, "SEM007")
+
+    def test_reject_unknown_actor_in_collision_and_destroy(self) -> None:
+        src = """
+        actor Jugador {
+            regla al_colisionar(Fantasma) {
+                destruir(Fantasma);
+            }
+        }
+        """
+        with self.assertRaises(SemanticError) as ctx:
+            analyze(parse(tokenize(src)))
+        self.assertEqual(ctx.exception.code, "SEM006")
+</file>
+
+<file path=".cursorrules">
+# Reglas globales de Ludus-DSL para asistentes de IA
+- No usar `re` en `src/ludus/lexer/`. Mantener el AFD de 13 estados (`q0`..`q12`).
+- Mantener nodos AST inmutables (`frozen=True`).
+- Respetar tipado estricto de Python 3.11+ y códigos de error (`L001`, `L201`, `S001`, `SEM001`..).
+</file>
+
+<file path=".geminirules">
+# Contexto global para Gemini en Ludus-DSL
+- Lenguaje: Ludus-DSL (`.lud`), compilador e intérprete 2D en Python.
+- Lexer AFD manual sin `re` (`q0`..`q12`), Parser Descendente Recursivo, Analizador Semántico con Tabla de Símbolos por Actor y Runtime 2D con Pygame-CE / HeadlessRenderer.
+</file>
+
+<file path="plan_de_implementaci_n_ludus_dsl.md">
+# Plan de Implementación y Arquitectura: Ludus-DSL
+**Lenguaje Unificado Didáctico para Unidades y Sprites**
+
+---
+
+## 1. Visión General del Proyecto
+**Ludus-DSL** es un lenguaje de dominio específico (DSL) declarativo y reactivo diseñado para la enseñanza de arquitectura de software limpia y teoría de compiladores mediante el desarrollo de videojuegos 2D. 
+
+El compilador/intérprete se desarrollará íntegramente en **Python**, transformando archivos fuente `.lud` (estructurados en `actores`, `propiedades` y `reglas`) en entidades ejecutables dentro de un motor gráfico 2D ligero.
+
+---
+
+## 2. Estructura de Carpetas Recomendada
+Esta arquitectura modular sigue el principio de *Separación de Responsabilidades (SoC)*. Está diseñada para que tanto los desarrolladores humanos como los agentes de IA (Copilot, Gemini, Codex) puedan entender el contexto de cada módulo sin saturar sus ventanas de contexto.
+
+```text
+ludus-dsl/
+├── .github/
+│   ├── copilot-instructions.md    # Reglas de contexto y estilo para GitHub Copilot
+│   └── workflows/
+│       └── ci.yml                 # Pruebas automáticas con pytest y linters
+├── docs/
+│   ├── especificacion_formal.md   # Documento base (Tokens, ER, Tabla AFD)
+│   ├── gramatica_bnf.md           # Definición de la Gramática Libre de Contexto (Fase 5)
+│   └── guia_usuario.md            # Manual para estudiantes que escriban en .lud
+├── examples/
+│   ├── juego_plataforma.lud       # Código canónico de prueba
+│   ├── errores_lexicos.lud        # Casos de prueba negativos (ej. 05, /* sin cerrar)
+│   └── pong_basico.lud            # Segundo caso de uso para validación
+├── src/
+│   └── ludus/
+│       ├── __init__.py
+│       ├── main.py                # Punto de entrada CLI (ej. `ludus run juego.lud`)
+│       ├── core/
+│       │   ├── tokens.py          # Definición de Enum TokenType y clase Token
+│       │   ├── errors.py          # Excepciones personalizadas (L001, L201, Sintaxis)
+│       │   └── symbol_table.py    # Tabla de Símbolos (ámbitos de Actor y Propiedades)
+│       ├── lexer/
+│       │   ├── dfa_table.py       # Matriz de transición δ(q, c) y palabras clave O(1)
+│       │   └── scanner.py         # Motor del AFD con soporte Maximal Munch y retract()
+│       ├── parser/                # (Siguientes fases del compilador)
+│       │   ├── ast_nodes.py       # Nodos del Árbol de Sintaxis Abstracta (ActorNode, ReglaNode)
+│       │   └── parser.py          # Analizador Sintáctico Descendente Recursivo
+│       ├── semantic/
+│       │   └── analyzer.py        # Verificación de tipos (entero, real, booleano)
+│       └── runtime/               # Motor de ejecución y puente gráfico
+│           ├── engine.py          # Bucle principal (Game Loop) y despachador de eventos
+│           ├── physics.py         # Primitivas: aplicar_impulso, mover, colisiones
+│           └── renderer.py        # Renderizado de sprites usando Pygame o Arcade
+├── tests/
+│   ├── test_lexer.py              # Pruebas unitarias del AFD y casos borde
+│   ├── test_parser.py             # Pruebas de generación del AST
+│   └── test_runtime.py            # Pruebas de integración de reglas y colisiones
+├── .cursorrules / .geminirules    # Contexto global para agentes de IA en el IDE
+├── pyproject.toml                 # Configuración de dependencias, Ruff y Pytest
+└── README.md                      # Documentación principal y guía de instalación rápida
+```
+
+---
+
+## 3. Plan de Implementación por Fases
+
+### Fase 1: Configuración del Entorno y Núcleo Léxico (Semana 1)
+*Objetivo: Traducir la especificación formal (Secciones 3 y 4) a código Python puro y verificable.*
+1. **Inicialización:** Configurar repositorio con `pyproject.toml`, entorno virtual y herramientas de calidad (`ruff`, `pytest`).
+2. **Definición de Tokens (`core/tokens.py`):** Implementar `Enum` con los 20 tipos de tokens (`KW_ACTOR`, `EVT_SYS`, `ACT_SYS`, `LIT_INT`, etc.) y una `dataclass Token(type, lexeme, line, column)`.
+3. **Gestor de Errores (`core/errors.py`):** Implementar clases para errores léxicos específicos documentados (`L001` para comentarios de bloque sin cerrar, `L201` para `!` aislado, ceros a la izquierda, reales mal formados).
+4. **Implementación del AFD (`lexer/scanner.py`):**
+   * Codificar la tabla de transiciones de los 13 estados (`q0` a `q12`).
+   * Implementar el puntero `forward`, la función `retract()` y la lógica de *Maximal Munch* (`=` vs `==`, `/` vs `//`).
+   * Implementar la tabla Hash $O(1)$ para desambiguar `ID` de palabras reservadas (`actor`, `regla`, `verdadero`, etc.).
+
+### Fase 2: Tabla de Símbolos y Análisis Sintáctico (Semana 2)
+*Objetivo: Construir la estructura jerárquica del programa `.lud`.*
+1. **Diseño de Gramática (BNF):** Formalizar las reglas de producción para `Programa -> Actor+`, `Actor -> Propiedad* Regla*`, `Sentencia -> Si | Asignacion | Accion`.
+2. **Nodos del AST (`parser/ast_nodes.py`):** Crear `@dataclass` inmutables para representar el árbol (`ActorNode`, `PropiedadNode`, `ReglaNode`, `CondicionalNode`, `BinOpNode`).
+3. **Parser Descendente Recursivo (`parser/parser.py`):** Consumir el flujo de tokens del Lexer y construir el AST, reportando errores sintácticos con línea y columna exactas.
+4. **Tabla de Símbolos (`core/symbol_table.py`):** Registrar cada `actor` como un ámbito (scope) y almacenar sus `propiedades` junto con su tipo de dato y valor inicial.
+
+### Fase 3: Análisis Semántico (Semana 3)
+*Objetivo: Garantizar la integridad de tipos y reglas del dominio antes de ejecutar.*
+1. **Validación de Tipos (`semantic/analyzer.py`):**
+   * Verificar compatibilidad en asignaciones (ej. impedir `vidas = verdadero;` o `en_suelo = 15;`).
+   * Validar condiciones dentro de `si (...)` para asegurar que evalúen a `booleano`.
+2. **Validación de Dominio:**
+   * Verificar que los argumentos de `aplicar_impulso(x, y)` y `mover(x, y)` sean numéricos (`entero` o `real`).
+   * Confirmar que los actores referenciados en `al_colisionar(Gema)` o `destruir(Gema)` existan en el contexto del juego.
+
+### Fase 4: Motor de Ejecución (Runtime) y Puente Gráfico (Semana 4)
+*Objetivo: Dar vida al código `.lud` en una ventana interactiva 2D.*
+1. **Despachador de Eventos (`runtime/engine.py`):** Mapear los eventos `al_iniciar`, `al_presionar(TECLA)` y `al_colisionar(Actor)` a colas de ejecución reactivas.
+2. **Motor de Físicas 2D (`runtime/physics.py`):** Implementar detección de colisiones AABB (Axis-Aligned Bounding Box), aplicación de gravedad (`propiedad gravedad`) e impulsos de velocidad.
+3. **Renderizador (`runtime/renderer.py`):** Conectar el estado de los actores con una librería gráfica (Pygame-CE) para dibujar rectángulos/sprites en pantalla en tiempo real.
+
+### Fase 5: Herramientas Didácticas y Pulido (Semana 5)
+*Objetivo: Potenciar el enfoque pedagógico de Ludus-DSL.*
+1. **Modo Depuración Visual (CLI):** Agregar banderas como `ludus lex archivo.lud` (imprime la tabla de tokens generada) y `ludus ast archivo.lud` (imprime el árbol sintáctico).
+2. **Suite de Pruebas Completa:** Alcanzar $>90\%$ de cobertura en `tests/` cubriendo tanto código válido como errores comunes de estudiantes.
+
+---
+
+## 4. Herramientas Recomendadas para el Stack en Python
+
+Para mantener el proyecto limpio, rápido y fácil de depurar, se recomienda integrar las siguientes herramientas:
+
+| Categoría | Herramienta Recomendada | Propósito en Ludus-DSL |
+| :--- | :--- | :--- |
+| **Motor Gráfico 2D** | **`pygame-ce`** *(Community Edition)* | Más rápido y mantenido que Pygame estándar. Ideal para manejar el *game loop*, eventos de teclado (`TECLA_ESPACIO`) y renderizado de sprites con mínimo código repetitivo. |
+| **Interfaz CLI** | **`Typer`** + **`Rich`** | `Typer` permite crear comandos elegantes (`ludus run`, `ludus tokens`). `Rich` permite imprimir tablas de tokens, árboles AST y errores léxicos con colores y formato visual en la terminal. |
+| **Testing** | **`Pytest`** | Fundamental para probar cada estado del AFD (`q0`-`q12`) de forma aislada y automatizada. |
+| **Linter y Formateador** | **`Ruff`** | Reemplaza a Flake8, Black e Isort en una sola herramienta ultrarrápida. Mantiene el código homogéneo cuando múltiples personas y agentes de IA editan el repositorio. |
+| **Tipado Estático** | **`Mypy`** | Verifica los *type hints* de Python. Es vital en compiladores para evitar confundir objetos `Token`, `ASTNode` y valores primitivos. |
+| **Visualización AFD** | **`Graphviz`** *(Opcional)* | Permite generar diagramas visuales del AST o validar transiciones de estado automáticamente desde Python. |
+
+---
+
+## 5. Estrategia de Trabajo con Agentes de IA
+Dado que utilizarán **Gemini, Codex y GitHub Copilot**, sigan estas prácticas para maximizar su productividad sin introducir código inconsistente:
+
+1. **Archivo de Contexto Centralizado (`.github/copilot-instructions.md`):**
+   * Copien la **Tabla de Tokens (Sección 3.2)** y la **Tabla de Transiciones del AFD (Sección 4.3)** dentro de este archivo. Así, Copilot y los agentes en el editor conocerán exactamente los nombres de los estados (`q0`..`q12`) y códigos de error (`L001`, `L201`) al autocompletar.
+2. **División de Roles entre Agentes:**
+   * **Gemini (Arquitectura y Razonamiento Largo):** Úsenlo para diseñar la gramática libre de contexto (BNF), revisar el diseño del AST, validar casos borde matemáticos en las expresiones regulares y generar documentación pedagógica.
+   * **Codex / Agentes Autónomos (Generación de Boilerplate y Tests):** Ideal para delegar tareas acotadas como: *"Lee `src/ludus/lexer/scanner.py` y genera 25 pruebas unitarias en `tests/test_lexer.py` cubriendo todos los estados de aceptación y errores léxicos"*.
+   * **GitHub Copilot (Autocompletado en Flujo):** Úsenlo dentro del IDE para implementar rápidamente los métodos repetitivos del Parser Descendente Recursivo y las primitivas matemáticas en `runtime/physics.py`.
+3. **Regla de Oro de Validación:**
+   * **Nunca** permitan que un agente de IA use `re` (expresiones regulares de Python) dentro de `lexer/scanner.py` si el objetivo académico exige implementar manualmente el **Autómata Finito Determinista (AFD)** carácter por carácter. Especifiquen explícitamente esta restricción en los prompts.
+</file>
+
+<file path="pyproject.toml">
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ludus-dsl"
+version = "0.1.0"
+description = "Ludus-DSL: Lenguaje Unificado Didáctico para Unidades y Sprites"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "pygame-ce>=2.5.0",
+    "typer>=0.12.0",
+    "rich>=13.7.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-cov>=5.0.0",
+    "ruff>=0.4.0",
+    "mypy>=1.10.0",
+]
+
+[project.scripts]
+ludus = "ludus.main:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ludus"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-v"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+python_version = "3.11"
+mypy_path = "src"
+strict = true
+warn_return_any = true
+warn_unused_configs = true
+</file>
+
+<file path="README.md">
+# Ludus-DSL
+
+**Lenguaje Unificado Didáctico para Unidades y Sprites** — Compilador e intérprete 2D en Python para la enseñanza de teoría de compiladores y arquitectura limpia.
+
+## Instalación rápida
+
+```bash
+uv sync --extra dev
+```
+
+## Uso
+
+```bash
+uv run ludus lex examples/juego_plataforma.lud
+uv run ludus ast examples/juego_plataforma.lud
+uv run ludus check examples/juego_plataforma.lud
+uv run ludus run examples/juego_plataforma.lud
+```
+
+## Pruebas y calidad
+
+```bash
+uv run pytest
+uv run ruff check src tests
+uv run mypy src
+```
+</file>
+
+</files>
