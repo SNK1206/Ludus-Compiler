@@ -1,18 +1,27 @@
 """Ventana principal del IDE de escritorio nativo para Ludus-DSL."""
 
+from __future__ import annotations
+
+import sys
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 from typing import Any
 
-from ludus.core.errors import LexicalError
-from ludus.ide.ast_panel import ASTPanel
-from ludus.ide.console_panel import ConsolePanel
-from ludus.ide.editor import CodeEditor
-from ludus.ide.lexer_panel import LexerPanel
-from ludus.ide.symbol_panel import SymbolPanel
-from ludus.lexer.scanner import tokenize_with_trace
-from ludus.parser.parser import parse_with_recovery
+# Permite ejecutar `python src/ludus/ide/app.py` directamente sin configurar PYTHONPATH
+_SRC_DIR = Path(__file__).resolve().parents[2]
+if str(_SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(_SRC_DIR))
+
+from ludus.core.errors import LexicalError  # noqa: E402
+from ludus.ide.ast_panel import ASTPanel  # noqa: E402
+from ludus.ide.console_panel import ConsolePanel  # noqa: E402
+from ludus.ide.editor import CodeEditor  # noqa: E402
+from ludus.ide.lexer_panel import LexerPanel  # noqa: E402
+from ludus.ide.simulator_panel import SimulatorPanel  # noqa: E402
+from ludus.ide.symbol_panel import SymbolPanel  # noqa: E402
+from ludus.lexer.scanner import tokenize_with_trace  # noqa: E402
+from ludus.parser.parser import parse_with_recovery  # noqa: E402
 
 
 def _find_examples_dir() -> Path:
@@ -84,9 +93,11 @@ class LudusIDE:
 
     def __init__(self, initial_file: Path | None = None) -> None:
         self.root = _create_root_window()
-        self.root.title("Ludus-DSL IDE — Inspector Léxico (AFD) y Sintáctico (AST)")
-        self.root.geometry("1180x740")
-        self.root.minsize(860, 540)
+        self.root.title(
+            "Ludus-DSL IDE — Inspector Léxico (AFD), Sintáctico (AST) y Vista Previa 2D"
+        )
+        self.root.geometry("1260x760")
+        self.root.minsize(920, 560)
         _configure_dark_ttk_style(self.root)
 
         self.current_file: Path | None = None
@@ -132,9 +143,9 @@ class LudusIDE:
             side="left", padx=(0, 6)
         )
 
-        tk.Label(
-            toolbar, text="Ejemplo:", bg="#181825", fg="#bac2de", font=("Sans", 9)
-        ).pack(side="left", padx=(8, 4))
+        tk.Label(toolbar, text="Ejemplo:", bg="#181825", fg="#bac2de", font=("Sans", 9)).pack(
+            side="left", padx=(8, 4)
+        )
 
         example_names = self._list_example_names()
         self._example_var = tk.StringVar(
@@ -152,7 +163,10 @@ class LudusIDE:
 
         analyze_btn_style = dict(btn_style, bg="#a6e3a1", fg="#11111b", activebackground="#94e2d5")
         tk.Button(
-            toolbar, text="▶ Analizar (F5)", command=self.analyze_code, **analyze_btn_style
+            toolbar,
+            text="▶ Analizar y Ejecutar (F5)",
+            command=self.analyze_code,
+            **analyze_btn_style,
         ).pack(side="left", padx=(0, 6))
 
         tk.Button(toolbar, text="Limpiar", command=self.clear_results, **btn_style).pack(
@@ -182,15 +196,17 @@ class LudusIDE:
         self.editor.pack(fill="both", expand=True)
         paned.add(editor_container, weight=3)
 
-        # Derecha: Pestañas Tokens & AFD / AST / Tabla de Símbolos
+        # Derecha: Pestañas Tokens & AFD / AST / Tabla de Símbolos / Vista Previa 2D
         self.notebook = ttk.Notebook(paned)
         self.lexer_panel = LexerPanel(self.notebook, on_token_selected=self.editor.highlight_token)
         self.ast_panel = ASTPanel(self.notebook)
         self.symbol_panel = SymbolPanel(self.notebook)
+        self.simulator_panel = SimulatorPanel(self.notebook)
         self.notebook.add(self.lexer_panel, text="Tokens & AFD")
         self.notebook.add(self.ast_panel, text="AST")
         self.notebook.add(self.symbol_panel, text="Tabla de Símbolos")
-        paned.add(self.notebook, weight=2)
+        self.notebook.add(self.simulator_panel, text="Vista Previa 2D")
+        paned.add(self.notebook, weight=3)
 
     def _build_console(self) -> None:
         self.console = ConsolePanel(self.root)
@@ -246,15 +262,16 @@ class LudusIDE:
             messagebox.showerror("Error al guardar", str(exc))
 
     def clear_results(self) -> None:
-        """Limpia los paneles de tokens, AST, tabla de símbolos, consola y marcas."""
+        """Limpia los paneles de tokens, AST, símbolos, simulador, consola y marcas."""
         self.editor.clear_diagnostics()
         self.lexer_panel.clear()
         self.ast_panel.clear()
         self.symbol_panel.clear()
+        self.simulator_panel.clear()
         self.console.clear()
 
     def analyze_code(self) -> None:
-        """Ejecuta análisis léxico (AFD), sintáctico (Modo Pánico) y llena Tabla de Símbolos."""
+        """Ejecuta análisis léxico, sintáctico (Modo Pánico), símbolos y vista previa 2D."""
         self.clear_results()
         source = self.editor.get_source()
         self.editor.highlight_syntax()
@@ -280,11 +297,12 @@ class LudusIDE:
 
         self.ast_panel.set_ast(program)
         self.symbol_panel.set_program(program)
+        self.simulator_panel.load_program(program, auto_start=True)
         total_rules = sum(len(a.rules) for a in program.actors)
         self.console.log_success(
             f"Análisis Léxico: {token_count} tokens reconocidos | "
             f"Análisis Sintáctico: AST válido ({len(program.actors)} actor/es, "
-            f"{total_rules} regla/s)."
+            f"{total_rules} regla/s) | Simulador 2D listo."
         )
 
     def run(self) -> None:
@@ -296,3 +314,8 @@ def launch_ide(initial_file: Path | None = None) -> None:
     """Punto de entrada para abrir el IDE de escritorio Ludus-DSL."""
     ide = LudusIDE(initial_file=initial_file)
     ide.run()
+
+
+if __name__ == "__main__":
+    arg_path = Path(sys.argv[1]) if len(sys.argv) > 1 else None
+    launch_ide(initial_file=arg_path)

@@ -11,7 +11,7 @@ El proyecto implementa el **Front-End completo** (las fases de generación de c�
 - **Tabla de Símbolos (`src/ludus/core/symbol_table.py`):** Ámbitos por actor (`ActorScope`) y propiedades tipadas (`PropertySymbol`) con detección de duplicados.
 - **Análisis Semántico (`src/ludus/semantic/`):** Verificación en dos pasadas de tipos (`entero`, `real`, `booleano`, con promoción `entero -> real`), condiciones booleanas en `si (...)`, referencias a actores y argumentos de acciones del sistema.
 - **Manejador de Errores (`src/ludus/core/errors.py`):** Diagnósticos con código, línea y columna para errores léxicos (`L001`–`L203`), sintácticos (`S001`–`S009`) y semánticos (`SEM001`–`SEM009`).
-- **IDE de Escritorio (`src/ludus/ide/`):** Interfaz gráfica offline (Tkinter / CustomTkinter) con editor numerado, resaltado léxico, tabla de tokens con traza del AFD, visor colapsable del AST, tabla de símbolos y consola de diagnósticos múltiples.
+- **IDE de Escritorio (`src/ludus/ide/`):** Interfaz gráfica offline (Tkinter / CustomTkinter) con editor numerado, resaltado léxico, tabla de tokens con traza del AFD, visor colapsable del AST, tabla de símbolos, **Vista Previa 2D (`simulator_panel.py`)** y consola de diagnósticos múltiples.
 
 ## Estructura del proyecto
 
@@ -32,8 +32,9 @@ ludus-compiler_2.0/
 │   ├── lexer/                     # dfa_table.py, scanner.py
 │   ├── parser/                    # ast_nodes.py, parser.py, visitor.py
 │   ├── semantic/                  # analyzer.py
-│   ├── ide/                       # app.py, editor.py, lexer_panel.py, ast_panel.py, symbol_panel.py, console_panel.py
+│   ├── ide/                       # app.py, editor.py, lexer_panel.py, ast_panel.py, symbol_panel.py, simulator_panel.py, console_panel.py
 │   └── main.py                    # CLI (`ludus lex|ast|symbols|check|gui`)
+├── ejecutar_ide.py                # Lanzador directo opcional del IDE
 └── tests/                         # test_lexer.py, test_parser.py, test_semantic.py
 ```
 
