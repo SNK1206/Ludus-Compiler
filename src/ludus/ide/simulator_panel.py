@@ -80,13 +80,21 @@ class RuntimeEntity:
 
     def sync_to_props(self) -> None:
         if "x" in self.props:
-            self.props["x"] = int(round(self.x)) if isinstance(self.props["x"], int) else round(self.x, 2)
+            self.props["x"] = (
+                int(round(self.x)) if isinstance(self.props["x"], int) else round(self.x, 2)
+            )
         if "y" in self.props:
-            self.props["y"] = int(round(self.y)) if isinstance(self.props["y"], int) else round(self.y, 2)
+            self.props["y"] = (
+                int(round(self.y)) if isinstance(self.props["y"], int) else round(self.y, 2)
+            )
         if "vx" in self.props:
-            self.props["vx"] = int(round(self.vx)) if isinstance(self.props["vx"], int) else round(self.vx, 2)
+            self.props["vx"] = (
+                int(round(self.vx)) if isinstance(self.props["vx"], int) else round(self.vx, 2)
+            )
         if "vy" in self.props:
-            self.props["vy"] = int(round(self.vy)) if isinstance(self.props["vy"], int) else round(self.vy, 2)
+            self.props["vy"] = (
+                int(round(self.vy)) if isinstance(self.props["vy"], int) else round(self.vy, 2)
+            )
 
 
 class SimulatorPanel(tk.Frame):
@@ -211,9 +219,7 @@ class SimulatorPanel(tk.Frame):
             self._after_id = None
 
     def _build_actor_entity(self, actor: ActorNode, index: int) -> RuntimeEntity:
-        color, default_w, default_h = _ENTITY_STYLES.get(
-            actor.name.lower(), ("#89b4fa", 32, 32)
-        )
+        color, default_w, default_h = _ENTITY_STYLES.get(actor.name.lower(), ("#89b4fa", 32, 32))
         ent = RuntimeEntity(
             name=actor.name,
             rules=actor.rules,
@@ -261,7 +267,11 @@ class SimulatorPanel(tk.Frame):
             has_vel = "vx" in ent.props or "vy" in ent.props
 
             if has_gravity:
-                if move_dx != 0.0 and not self._actor_handles_key(ent, "TECLA_A") and not self._actor_handles_key(ent, "TECLA_IZQUIERDA"):
+                if (
+                    move_dx != 0.0
+                    and not self._actor_handles_key(ent, "TECLA_A")
+                    and not self._actor_handles_key(ent, "TECLA_IZQUIERDA")
+                ):
                     ent.x = max(0.0, min(self.WORLD_W - ent.width, ent.x + move_dx))
 
                 grav = float(ent.props.get("gravedad", 9.81)) * 0.08
@@ -300,9 +310,7 @@ class SimulatorPanel(tk.Frame):
         self._schedule_tick()
 
     def _actor_handles_key(self, ent: RuntimeEntity, key_name: str) -> bool:
-        return any(
-            r.event_name == "al_presionar" and r.event_arg == key_name for r in ent.rules
-        )
+        return any(r.event_name == "al_presionar" and r.event_arg == key_name for r in ent.rules)
 
     def _on_key_press(self, event: tk.Event[Any]) -> None:
         key_token = _KEY_MAP.get(event.keysym.lower())
@@ -372,9 +380,7 @@ class SimulatorPanel(tk.Frame):
         name = action.action_name
         if name == "crear" and len(action.args) >= 3:
             target_arg = action.args[0]
-            sprite_name = (
-                target_arg.name if isinstance(target_arg, IdentifierNode) else "Objeto"
-            )
+            sprite_name = target_arg.name if isinstance(target_arg, IdentifierNode) else "Objeto"
             sx = float(self._eval_expr(actor, action.args[1]))
             sy = float(self._eval_expr(actor, action.args[2]))
             color, w, h = _ENTITY_STYLES.get(sprite_name.lower(), ("#f9e2af", 24, 24))
