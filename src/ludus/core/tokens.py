@@ -41,7 +41,7 @@ class TokenType(Enum):
     EOF = auto()            # Fin de archivo
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Token:
     """Representa un token léxico con su posición exacta en el código fuente."""
 

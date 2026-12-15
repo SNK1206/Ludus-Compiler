@@ -61,41 +61,48 @@ class CharClass(Enum):
     OTHER = auto()
 
 
+def _build_char_map() -> dict[str, CharClass]:
+    """Construye la tabla hash O(1) de clasificación de caracteres ASCII (sin `re`)."""
+    table: dict[str, CharClass] = {
+        "": CharClass.EOF,
+        "\n": CharClass.NEWLINE,
+        " ": CharClass.WHITESPACE,
+        "\t": CharClass.WHITESPACE,
+        "\r": CharClass.WHITESPACE,
+        "_": CharClass.LETTER_OR_UNDER,
+        "0": CharClass.ZERO,
+        ".": CharClass.DOT,
+        "/": CharClass.SLASH,
+        "*": CharClass.STAR,
+        "=": CharClass.EQ,
+        "<": CharClass.REL_SIMPLE,
+        ">": CharClass.REL_SIMPLE,
+        "!": CharClass.BANG,
+        "+": CharClass.ARIT_NO_SLASH,
+        "-": CharClass.ARIT_NO_SLASH,
+        "{": CharClass.DELIM_LLAVE,
+        "}": CharClass.DELIM_LLAVE,
+        "(": CharClass.DELIM_PAREN,
+        ")": CharClass.DELIM_PAREN,
+        ":": CharClass.DELIM_SEP,
+        ";": CharClass.DELIM_SEP,
+        ",": CharClass.DELIM_SEP,
+    }
+    for code in range(ord("a"), ord("z") + 1):
+        table[chr(code)] = CharClass.LETTER_OR_UNDER
+    for code in range(ord("A"), ord("Z") + 1):
+        table[chr(code)] = CharClass.LETTER_OR_UNDER
+    for code in range(ord("1"), ord("9") + 1):
+        table[chr(code)] = CharClass.NONZERO_DIGIT
+    return table
+
+
+_CHAR_MAP: dict[str, CharClass] = _build_char_map()
+
+
 def classify_char(ch: str) -> CharClass:
-    """Clasifica un carácter individual sin utilizar expresiones regulares."""
-    if ch == "":
-        return CharClass.EOF
-    if ch == "\n":
-        return CharClass.NEWLINE
-    if ch in (" ", "\t", "\r"):
-        return CharClass.WHITESPACE
-    if ("a" <= ch <= "z") or ("A" <= ch <= "Z") or ch == "_":
-        return CharClass.LETTER_OR_UNDER
-    if ch == "0":
-        return CharClass.ZERO
-    if "1" <= ch <= "9":
-        return CharClass.NONZERO_DIGIT
-    if ch == ".":
-        return CharClass.DOT
-    if ch == "/":
-        return CharClass.SLASH
-    if ch == "*":
-        return CharClass.STAR
-    if ch == "=":
-        return CharClass.EQ
-    if ch in ("<", ">"):
-        return CharClass.REL_SIMPLE
-    if ch == "!":
-        return CharClass.BANG
-    if ch in ("+", "-"):
-        return CharClass.ARIT_NO_SLASH
-    if ch in ("{", "}"):
-        return CharClass.DELIM_LLAVE
-    if ch in ("(", ")"):
-        return CharClass.DELIM_PAREN
-    if ch in (":", ";", ","):
-        return CharClass.DELIM_SEP
-    return CharClass.OTHER
+    """Clasifica un carácter individual en tiempo O(1) sin utilizar expresiones regulares."""
+    return _CHAR_MAP.get(ch, CharClass.OTHER)
 
 
 # Matriz de transición δ(q, c) alineada con la Tabla 4.3.

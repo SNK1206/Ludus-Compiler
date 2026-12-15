@@ -7,6 +7,7 @@ implementa carácter por carácter la quíntupla M = (Q, Σ, δ, q0, F) de la Ta
 from dataclasses import dataclass
 
 from ludus.core.errors import (
+    LexicalError,
     isolated_bang_error,
     leading_zero_error,
     malformed_real_error,
@@ -23,7 +24,7 @@ from ludus.lexer.dfa_table import (
 )
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class TokenTrace:
     """Asocia un token emitido con su estado final y la traza de transiciones δ(q, c)."""
 
@@ -51,6 +52,10 @@ class Lexer:
     def _record(self, step: str) -> None:
         if self._trace_enabled:
             self._current_trace.append(step)
+
+    def _record_transition(self, src: str, ch: str, dst: str) -> None:
+        if self._trace_enabled:
+            self._current_trace.append(f"{src} --({ch!r})--> {dst}")
 
     def _peek(self) -> str:
         """Retorna el carácter actual bajo `forward` sin consumirlo (o '' si EOF)."""
@@ -124,7 +129,7 @@ class Lexer:
                 if ch != "":
                     self.retract()
                 break
-            self._record(f"q1 --({ch!r})--> q1")
+            self._record_transition("q1", ch, "q1")
         return self._make_token(lookup_keyword(self._current_lexeme()))
 
     def _scan_number(self, start_state: DFAState) -> Token:
@@ -143,7 +148,7 @@ class Lexer:
 
             next_state = TRANSITIONS.get((state, cclass))
             if next_state is not None:
-                self._record(f"{state.value} --({ch!r})--> {next_state.value}")
+                self._record_transition(state.value, ch, next_state.value)
                 state = next_state
                 continue
 
@@ -167,7 +172,7 @@ class Lexer:
         """Estado q4 (=, <, >) -> q5 (==, <=, >=) mediante Maximal Munch y retract()."""
         nxt = self._advance()
         if TRANSITIONS.get((DFAState.Q4, classify_char(nxt))) == DFAState.Q5:
-            self._record(f"q4 --({nxt!r})--> q5")
+            self._record_transition("q4", nxt, "q5")
             self._last_state = DFAState.Q5
             return self._make_token(TokenType.OP_REL)
         if nxt != "":
@@ -181,7 +186,7 @@ class Lexer:
         """Estado q12 ('!'): exige '=' para ir a q5 ('!='), si no lanza L201."""
         nxt = self._advance()
         if TRANSITIONS.get((DFAState.Q12, classify_char(nxt))) == DFAState.Q5:
-            self._record(f"q12 --({nxt!r})--> q5")
+            self._record_transition("q12", nxt, "q5")
             self._last_state = DFAState.Q5
             return self._make_token(TokenType.OP_REL)
         if nxt != "":
@@ -210,7 +215,7 @@ class Lexer:
             if next_state == DFAState.Q0:
                 continue
             if next_state is not None:
-                self._record(f"q0 --({ch!r})--> {next_state.value}")
+                self._record_transition("q0", ch, next_state.value)
 
             if next_state == DFAState.Q1:
                 return self._scan_identifier()
@@ -246,35 +251,66 @@ class Lexer:
 
             raise unexpected_char_error(ch, self.token_line, self.token_column)
 
+    def _scan_all(
+        self, *, trace: bool, recover: bool
+    ) -> tuple[list[Token], list[TokenTrace], list[LexicalError]]:
+        """Motor unificado de escaneo con soporte opcional de traza δ(q, c) y Modo Pánico."""
+        prev = self._trace_enabled
+        self._trace_enabled = trace
+        tokens: list[Token] = []
+        traces: list[TokenTrace] = []
+        errors: list[LexicalError] = []
+        try:
+            while True:
+                pos_before = self.forward
+                try:
+                    tok = self.next_token()
+                except LexicalError as exc:
+                    if not recover:
+                        raise
+                    errors.append(exc)
+                    if self.forward == pos_before and self.forward < self.length:
+                        self._advance()
+                    continue
+
+                if trace:
+                    final = "EOF" if tok.type == TokenType.EOF else self._last_state.value
+                    traces.append(
+                        TokenTrace(
+                            token=tok,
+                            transitions=tuple(self._current_trace),
+                            final_state=final,
+                        )
+                    )
+                else:
+                    tokens.append(tok)
+
+                if tok.type == TokenType.EOF:
+                    return (tokens, traces, errors)
+        finally:
+            self._trace_enabled = prev
+
     def tokenize(self) -> list[Token]:
         """Escanea todo el código fuente y retorna la lista completa de tokens (incluye EOF)."""
-        tokens: list[Token] = []
-        while True:
-            tok = self.next_token()
-            tokens.append(tok)
-            if tok.type == TokenType.EOF:
-                return tokens
+        tokens, _, _ = self._scan_all(trace=False, recover=False)
+        return tokens
 
     def tokenize_with_trace(self) -> list[TokenTrace]:
         """Escanea el código fuente registrando la secuencia de estados δ(q, c) por token."""
-        prev = self._trace_enabled
-        self._trace_enabled = True
-        traces: list[TokenTrace] = []
-        try:
-            while True:
-                tok = self.next_token()
-                final = "EOF" if tok.type == TokenType.EOF else self._last_state.value
-                traces.append(
-                    TokenTrace(
-                        token=tok,
-                        transitions=tuple(self._current_trace),
-                        final_state=final,
-                    )
-                )
-                if tok.type == TokenType.EOF:
-                    return traces
-        finally:
-            self._trace_enabled = prev
+        _, traces, _ = self._scan_all(trace=True, recover=False)
+        return traces
+
+    def tokenize_with_recovery(self) -> tuple[list[Token], list[LexicalError]]:
+        """Escanea en Modo Pánico recopilando múltiples errores léxicos sin abortar."""
+        tokens, _, errors = self._scan_all(trace=False, recover=True)
+        return (tokens, errors)
+
+    def tokenize_with_trace_and_recovery(
+        self,
+    ) -> tuple[list[TokenTrace], list[LexicalError]]:
+        """Escanea con traza δ(q, c) y Modo Pánico léxico para el IDE."""
+        _, traces, errors = self._scan_all(trace=True, recover=True)
+        return (traces, errors)
 
 
 def tokenize(source: str) -> list[Token]:
@@ -285,3 +321,15 @@ def tokenize(source: str) -> list[Token]:
 def tokenize_with_trace(source: str) -> list[TokenTrace]:
     """Función auxiliar de conveniencia para tokenizar con traza del AFD."""
     return Lexer(source).tokenize_with_trace()
+
+
+def tokenize_with_recovery(source: str) -> tuple[list[Token], list[LexicalError]]:
+    """Función auxiliar para tokenizar recopilando múltiples errores léxicos."""
+    return Lexer(source).tokenize_with_recovery()
+
+
+def tokenize_with_trace_and_recovery(
+    source: str,
+) -> tuple[list[TokenTrace], list[LexicalError]]:
+    """Función auxiliar para tokenizar con traza AFD y recuperación léxica."""
+    return Lexer(source).tokenize_with_trace_and_recovery()

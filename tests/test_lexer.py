@@ -12,7 +12,13 @@ from ludus.lexer.dfa_table import (
     DFAState,
     lookup_keyword,
 )
-from ludus.lexer.scanner import TokenTrace, tokenize, tokenize_with_trace
+from ludus.lexer.scanner import (
+    TokenTrace,
+    tokenize,
+    tokenize_with_recovery,
+    tokenize_with_trace,
+    tokenize_with_trace_and_recovery,
+)
 
 
 class TestLexer(unittest.TestCase):
@@ -159,3 +165,14 @@ class TestLexer(unittest.TestCase):
         )
         # Verifica equivalencia exacta con tokenize()
         self.assertEqual([t.token for t in traces], tokenize("gravedad = 9.81;"))
+
+    def test_tokenize_with_recovery_collects_multiple_lexical_errors(self) -> None:
+        path = Path(__file__).resolve().parents[1] / "examples" / "errores_lexicos.lud"
+        src = path.read_text(encoding="utf-8")
+        tokens, errors = tokenize_with_recovery(src)
+        self.assertEqual([e.code for e in errors], ["L002", "L201", "L001"])
+        self.assertEqual(tokens[-1].type, TokenType.EOF)
+
+        traces, trace_errors = tokenize_with_trace_and_recovery(src)
+        self.assertEqual([e.code for e in trace_errors], ["L002", "L201", "L001"])
+        self.assertEqual([t.token for t in traces], tokens)

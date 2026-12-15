@@ -54,7 +54,7 @@ class TestParser(unittest.TestCase):
 
     def test_parse_canonical_examples(self) -> None:
         examples_dir = Path(__file__).resolve().parents[1] / "examples"
-        for filename in ("juego_plataforma.lud", "pong_basico.lud", "primer codigo.lud"):
+        for filename in ("juego_plataforma.lud", "pong_basico.lud", "escalador.lud"):
             src = (examples_dir / filename).read_text(encoding="utf-8")
             ast = parse(tokenize(src))
             self.assertIsInstance(ast, ProgramNode)

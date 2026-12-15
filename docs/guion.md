@@ -14,9 +14,6 @@ Código fuente (.lud)
    │
    ▼
 [Parser LL(1) Descendente Recursivo] ──► AST Inmutable + Modo Pánico (S001–S009)
-   │
-   ▼
-[Tabla de Símbolos + Semántico] ──► Ámbitos por Actor y Verificación de Tipos
 ```
 
 - **Regla de Oro del Lexer:** todo el análisis léxico (`src/ludus/lexer/scanner.py` y `dfa_table.py`) recorre el código carácter por carácter mediante la matriz de transición $\delta(q, c)$ de 13 estados (`q0`–`q12`), sin usar el módulo `re`.

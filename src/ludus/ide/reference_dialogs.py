@@ -37,35 +37,6 @@ ERROR_CATALOG: tuple[tuple[str, str, str, str], ...] = (
         "Propiedad declarada después de una regla.",
         "regla ... {} propiedad x : entero = 1;",
     ),
-    ("SEM001", "Semántico", "Actor duplicado en el mismo programa.", "actor A {} actor A {}"),
-    (
-        "SEM002",
-        "Semántico",
-        "Propiedad duplicada dentro del mismo actor.",
-        "propiedad x ... propiedad x ...",
-    ),
-    (
-        "SEM003",
-        "Semántico",
-        "Incompatibilidad de tipos o división por cero constante.",
-        "vidas = verdadero;",
-    ),
-    ("SEM004", "Semántico", "Identificador no declarado en el ámbito del actor.", "vidas = ASAs;"),
-    ("SEM005", "Semántico", "Condición de 'si (...)' no evalúa a booleano.", "si (vidas) {}"),
-    (
-        "SEM006",
-        "Semántico",
-        "Actor referenciado en colisión o destruir no existe.",
-        "destruir(Fantasma);",
-    ),
-    ("SEM007", "Semántico", "Número o tipo de argumentos inválido en acción.", "mover(1);"),
-    (
-        "SEM008",
-        "Semántico",
-        "Valor inicial de propiedad no es literal constante.",
-        "propiedad b : entero = a + 1;",
-    ),
-    ("SEM009", "Semántico", "Argumento inválido en evento del sistema.", "al_presionar(ESPACIO)"),
 )
 
 # (símbolo/estado, clasificación, categoría, descripción)
@@ -150,7 +121,7 @@ def _create_modal(master: tk.Misc, title: str, geometry: str = "860x500") -> tk.
 
 
 def show_error_catalog(master: tk.Misc) -> tk.Toplevel:
-    """Abre el catálogo filtrable de códigos de error (L*, S*, SEM*)."""
+    """Abre el catálogo filtrable de códigos de error (L*, S*)."""
     win = _create_modal(master, "Catálogo de Errores — Ludus-DSL")
 
     bar = tk.Frame(win, bg="#181825", pady=8, padx=10)
@@ -163,7 +134,7 @@ def show_error_catalog(master: tk.Misc) -> tk.Toplevel:
     combo = ttk.Combobox(
         bar,
         textvariable=cat_var,
-        values=["Todos", "Léxico", "Sintáctico", "Semántico"],
+        values=["Todos", "Léxico", "Sintáctico"],
         state="readonly",
         width=16,
     )

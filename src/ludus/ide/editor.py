@@ -3,9 +3,28 @@
 import tkinter as tk
 from typing import Any
 
-from ludus.core.errors import LexicalError
 from ludus.core.tokens import Token, TokenType
-from ludus.lexer.scanner import tokenize
+from ludus.lexer.scanner import tokenize_with_recovery
+
+_NAV_KEYS: frozenset[str] = frozenset(
+    {
+        "Up",
+        "Down",
+        "Left",
+        "Right",
+        "Home",
+        "End",
+        "Prior",
+        "Next",
+        "Shift_L",
+        "Shift_R",
+        "Control_L",
+        "Control_R",
+        "Alt_L",
+        "Alt_R",
+        "Caps_Lock",
+    }
+)
 
 _TOKEN_TAG_MAP: dict[TokenType, str] = {
     TokenType.KW_ACTOR: "kw",
@@ -67,6 +86,7 @@ class CodeEditor(tk.Frame):
         )
         self.text.pack(side="left", fill="both", expand=True)
 
+        self._highlight_after_id: str | None = None
         self._configure_tags()
         self.text.bind("<KeyRelease>", self._on_content_changed)
         self.text.bind("<MouseWheel>", self._sync_line_numbers)
@@ -97,7 +117,17 @@ class CodeEditor(tk.Frame):
     def _sync_line_numbers(self, _event: object = None) -> None:
         self._line_numbers.yview_moveto(self.text.yview()[0])
 
-    def _on_content_changed(self, _event: object = None) -> None:
+    def _on_content_changed(self, event: Any = None) -> None:
+        keysym = getattr(event, "keysym", "")
+        if keysym in _NAV_KEYS:
+            self._sync_line_numbers()
+            return
+        if self._highlight_after_id is not None:
+            self.after_cancel(self._highlight_after_id)
+        self._highlight_after_id = self.after(80, self._apply_live_updates)
+
+    def _apply_live_updates(self) -> None:
+        self._highlight_after_id = None
         self._update_line_numbers()
         self.highlight_syntax()
 
@@ -198,10 +228,7 @@ class CodeEditor(tk.Frame):
 
         source = self.get_source()
         self._highlight_comments(source)
-        try:
-            tokens = tokenize(source)
-        except LexicalError:
-            return
+        tokens, _ = tokenize_with_recovery(source)
 
         for tok in tokens:
             token_tag = _TOKEN_TAG_MAP.get(tok.type)

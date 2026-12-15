@@ -13,7 +13,6 @@ _SRC_DIR = Path(__file__).resolve().parents[2]
 if str(_SRC_DIR) not in sys.path:
     sys.path.insert(0, str(_SRC_DIR))
 
-from ludus.core.errors import LexicalError  # noqa: E402
 from ludus.ide.ast_panel import ASTPanel  # noqa: E402
 from ludus.ide.console_panel import ConsolePanel  # noqa: E402
 from ludus.ide.editor import CodeEditor  # noqa: E402
@@ -23,8 +22,7 @@ from ludus.ide.reference_dialogs import (  # noqa: E402
     show_error_catalog,
     show_symbol_reference,
 )
-from ludus.ide.symbol_panel import SymbolPanel  # noqa: E402
-from ludus.lexer.scanner import tokenize_with_trace  # noqa: E402
+from ludus.lexer.scanner import tokenize_with_trace_and_recovery  # noqa: E402
 from ludus.parser.parser import parse_with_recovery  # noqa: E402
 
 
@@ -78,18 +76,10 @@ def _configure_dark_ttk_style(root: tk.Misc) -> None:
 
 
 def _create_root_window() -> tk.Tk:
-    """Usa CustomTkinter si está instalado; de lo contrario, usa Tkinter nativo."""
-    try:
-        import customtkinter as ctk  # type: ignore[import-not-found]
-
-        ctk.set_appearance_mode("dark")
-        ctk.set_default_color_theme("blue")
-        win: Any = ctk.CTk()
-        return win  # type: ignore[no-any-return]
-    except ImportError:
-        win_tk = tk.Tk()
-        win_tk.configure(bg="#181825")
-        return win_tk
+    """Crea la ventana raíz de Tkinter con fondo oscuro."""
+    win_tk = tk.Tk()
+    win_tk.configure(bg="#181825")
+    return win_tk
 
 
 class LudusIDE:
@@ -97,9 +87,7 @@ class LudusIDE:
 
     def __init__(self, initial_file: Path | None = None) -> None:
         self.root = _create_root_window()
-        self.root.title(
-            "Ludus-DSL IDE — Inspector Léxico (AFD), Sintáctico (AST) y Tabla de Símbolos"
-        )
+        self.root.title("Ludus-DSL IDE — Inspector Léxico (AFD) y Sintáctico (AST)")
         self.root.geometry("1260x760")
         self.root.minsize(920, 560)
         _configure_dark_ttk_style(self.root)
@@ -220,14 +208,12 @@ class LudusIDE:
         self.editor.pack(fill="both", expand=True)
         paned.add(editor_container, weight=3)
 
-        # Derecha: Pestañas Tokens & AFD / AST / Tabla de Símbolos
+        # Derecha: Pestañas Tokens & AFD / AST
         self.notebook = ttk.Notebook(paned)
         self.lexer_panel = LexerPanel(self.notebook, on_token_selected=self.editor.highlight_token)
         self.ast_panel = ASTPanel(self.notebook)
-        self.symbol_panel = SymbolPanel(self.notebook)
         self.notebook.add(self.lexer_panel, text="Tokens & AFD")
         self.notebook.add(self.ast_panel, text="AST")
-        self.notebook.add(self.symbol_panel, text="Tabla de Símbolos")
         paned.add(self.notebook, weight=2)
 
     def _build_console(self) -> None:
@@ -292,11 +278,10 @@ class LudusIDE:
             messagebox.showerror("Error al guardar", str(exc))
 
     def clear_results(self) -> None:
-        """Limpia los paneles de tokens, AST, tabla de símbolos, consola y marcas."""
+        """Limpia los paneles de tokens, AST, consola y marcas."""
         self.editor.clear_diagnostics()
         self.lexer_panel.clear()
         self.ast_panel.clear()
-        self.symbol_panel.clear()
         self.console.clear()
 
     def analyze_code(self) -> None:
@@ -305,14 +290,14 @@ class LudusIDE:
         source = self.editor.get_source()
         self.editor.highlight_syntax()
 
-        try:
-            traces = tokenize_with_trace(source)
-        except LexicalError as exc:
-            self.editor.highlight_error_line(exc.line)
-            self.console.log_error(str(exc))
+        traces, lexical_errors = tokenize_with_trace_and_recovery(source)
+        self.lexer_panel.set_traces(traces)
+        if lexical_errors:
+            self.editor.highlight_error_lines([lex_err.line for lex_err in lexical_errors])
+            for lex_err in lexical_errors:
+                self.console.log_error(str(lex_err))
             return
 
-        self.lexer_panel.set_traces(traces)
         tokens = [t.token for t in traces]
         token_count = max(0, len(tokens) - 1)  # sin contar EOF
 
@@ -325,7 +310,6 @@ class LudusIDE:
             return
 
         self.ast_panel.set_ast(program)
-        self.symbol_panel.set_program(program)
         total_rules = sum(len(a.rules) for a in program.actors)
         self.console.log_success(
             f"Léxico: {token_count} tokens reconocidos | "

@@ -7,7 +7,14 @@ from ludus.lexer.dfa_table import (
     DFAState,
     lookup_keyword,
 )
-from ludus.lexer.scanner import Lexer, TokenTrace, tokenize, tokenize_with_trace
+from ludus.lexer.scanner import (
+    Lexer,
+    TokenTrace,
+    tokenize,
+    tokenize_with_recovery,
+    tokenize_with_trace,
+    tokenize_with_trace_and_recovery,
+)
 
 __all__ = [
     "ACCEPTING_STATES",
@@ -18,5 +25,7 @@ __all__ = [
     "TokenTrace",
     "lookup_keyword",
     "tokenize",
+    "tokenize_with_recovery",
     "tokenize_with_trace",
+    "tokenize_with_trace_and_recovery",
 ]

@@ -1,4 +1,4 @@
-"""Excepciones y códigos de error oficiales de análisis léxico, sintáctico y semántico."""
+"""Excepciones y códigos de error oficiales de análisis léxico y sintáctico."""
 
 
 class LudusError(Exception):
@@ -30,22 +30,6 @@ class SyntaxErrorLudus(LudusError):
     - S007: Sentencia inesperada.
     - S008: Expresión inválida.
     - S009: Propiedad declarada después de una regla.
-    """
-
-
-class SemanticError(LudusError):
-    """Error durante el análisis semántico y gestión de la Tabla de Símbolos.
-
-    Códigos principales:
-    - SEM001: Actor duplicado.
-    - SEM002: Propiedad duplicada en el mismo actor.
-    - SEM003: Incompatibilidad de tipos.
-    - SEM004: Identificador no declarado en el ámbito actual.
-    - SEM005: Condición no booleana en 'si (...)'.
-    - SEM006: Actor referenciado no declarado.
-    - SEM007: Argumentos inválidos en acción del sistema.
-    - SEM008: Valor inicial de propiedad no constante.
-    - SEM009: Argumento inválido en evento del sistema.
     """
 
 

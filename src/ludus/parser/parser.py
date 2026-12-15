@@ -21,6 +21,10 @@ from ludus.parser.ast_nodes import (
 _TYPE_TOKENS: frozenset[TokenType] = frozenset(
     {TokenType.TYPE_ENTERO, TokenType.TYPE_REAL, TokenType.TYPE_BOOL}
 )
+_DEFAULT_SYNC_TOKENS: frozenset[TokenType] = frozenset(
+    {TokenType.KW_PROPIEDAD, TokenType.KW_REGLA, TokenType.KW_ACTOR}
+)
+_ACTOR_SYNC_TOKENS: frozenset[TokenType] = frozenset({TokenType.KW_ACTOR})
 
 
 class Parser:
@@ -65,11 +69,7 @@ class Parser:
         stop_on_rbrace: bool = True,
     ) -> None:
         """Modo Pánico: avanza hasta encontrar un punto de sincronización seguro."""
-        targets = (
-            stop_types
-            if stop_types is not None
-            else frozenset({TokenType.KW_PROPIEDAD, TokenType.KW_REGLA, TokenType.KW_ACTOR})
-        )
+        targets = stop_types if stop_types is not None else _DEFAULT_SYNC_TOKENS
         while not self._match(TokenType.EOF):
             tok = self._current()
             if stop_on_semicolon and tok.type == TokenType.DELIM_SEP and tok.lexeme == ";":
@@ -113,7 +113,7 @@ class Parser:
             except SyntaxErrorLudus as exc:
                 self.errors.append(exc)
                 self._synchronize(
-                    frozenset({TokenType.KW_ACTOR}),
+                    _ACTOR_SYNC_TOKENS,
                     stop_on_semicolon=False,
                     stop_on_rbrace=False,
                 )
@@ -269,11 +269,7 @@ class Parser:
                     open_brace.line,
                     open_brace.column,
                 )
-            if self._recovering and self._current().type in (
-                TokenType.KW_PROPIEDAD,
-                TokenType.KW_REGLA,
-                TokenType.KW_ACTOR,
-            ):
+            if self._recovering and self._current().type in _DEFAULT_SYNC_TOKENS:
                 raise SyntaxErrorLudus(
                     "S006",
                     "Falta '}' de cierre antes de la siguiente declaración.",
@@ -290,11 +286,7 @@ class Parser:
                 self._synchronize()
                 if self._match(TokenType.DELIM_LLAVE, "}"):
                     break
-                if self._current().type in (
-                    TokenType.KW_PROPIEDAD,
-                    TokenType.KW_REGLA,
-                    TokenType.KW_ACTOR,
-                ):
+                if self._current().type in _DEFAULT_SYNC_TOKENS:
                     return tuple(stmts)
                 if self.pos == pos_before and not self._match(TokenType.EOF):
                     self._advance()

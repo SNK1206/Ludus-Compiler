@@ -9,10 +9,9 @@ Extensión de archivos fuente: `.lud`
 
 **Ludus-DSL** es un lenguaje declarativo y reactivo diseñado para describir entidades 2D llamadas **actores**, sus **propiedades** tipadas y las **reglas** que responden a eventos del juego.
 
-El compilador analiza tus archivos `.lud` en tres etapas del *Front-End*:
+El compilador analiza tus archivos `.lud` en dos etapas del *Front-End*:
 1. **Análisis Léxico:** convierte el código en tokens mediante un Autómata Finito Determinista (AFD `q0`–`q12`).
 2. **Análisis Sintáctico:** verifica la gramática LL(1) y construye el Árbol de Sintaxis Abstracta (AST), con recuperación en **Modo Pánico**.
-3. **Tabla de Símbolos y Análisis Semántico:** valida tipos, declaraciones y referencias entre actores.
 
 ---
 
@@ -69,11 +68,10 @@ propiedad <identificador> : <tipo> = <valor_constante>;
 | Tipo | Descripción | Ejemplos válidos |
 | :--- | :--- | :--- |
 | `entero` | Números enteros | `propiedad vidas : entero = 3;` |
-| `real` | Números decimales (acepta promoción desde `entero`) | `propiedad gravedad : real = 9.81;` |
+| `real` | Números decimales | `propiedad gravedad : real = 9.81;` |
 | `booleano` | Valores lógicos | `propiedad en_suelo : booleano = verdadero;` |
 
-- El valor inicial de una propiedad debe ser una **constante literal** (ej. `3`, `-12`, `9.81`, `verdadero`). Usar variables en la inicialización produce `SEM008`.
-- No puedes declarar dos propiedades con el mismo nombre en el mismo actor (`SEM002`), ni dos actores con el mismo nombre en el mismo archivo (`SEM001`).
+- El valor inicial de una propiedad puede ser cualquier expresión válida según la gramática (ej. `3`, `-12`, `9.81`, `verdadero`).
 
 ---
 
@@ -116,7 +114,6 @@ Dentro del bloque `{ ... }` de una regla puedes escribir:
    ```ludus
    puntaje = puntaje + 10;
    ```
-   El tipo de la expresión debe ser compatible con la propiedad (`SEM003`), y la propiedad debe existir en el actor (`SEM004`).
 
 2. **Condicional `si` / `sino`:**
    ```ludus
@@ -126,7 +123,6 @@ Dentro del bloque `{ ... }` de una regla puedes escribir:
        vidas = 0;
    }
    ```
-   La condición dentro de `si (...)` debe evaluar a `booleano` (`SEM005`).
 
 3. **Acciones del sistema (`ACT_SYS`):**
 
@@ -162,19 +158,17 @@ uv run ludus gui examples/juego_plataforma.lud
 
 En el IDE dispones de:
 - **Editor de código** con numeración de líneas, resaltado de sintaxis y subrayado rojo en líneas con error.
-- **Botón `▶ Analizar (F5)`:** ejecuta el análisis léxico, sintáctico (Modo Pánico) y semántico.
+- **Botón `▶ Analizar (F5)`:** ejecuta el análisis léxico y sintáctico (Modo Pánico).
 - **Pestañas de inspección:**
   - **Tokens & AFD:** tabla de tokens y traza paso a paso de estados (`q0`–`q12`) al hacer clic en cualquier token.
   - **AST:** árbol jerárquico colapsable y botón **Ver Árbol Gráfico** (con zoom y pantalla completa).
-  - **Tabla de Símbolos:** actores, propiedades, tipos, valores iniciales y ubicación.
 - **Botones de referencia:** **Errores**, **Tokens/AFD** y **Gramática BNF**.
 
 ### Comandos desde la terminal
 ```bash
 uv run ludus lex examples/juego_plataforma.lud      # Tabla de tokens
 uv run ludus ast examples/juego_plataforma.lud      # Árbol de Sintaxis Abstracta
-uv run ludus symbols examples/juego_plataforma.lud  # Tabla de Símbolos
-uv run ludus check examples/juego_plataforma.lud    # Verificación completa (con recuperación)
+uv run ludus check examples/juego_plataforma.lud    # Verificación léxica y sintáctica
 ```
 
 ---
@@ -240,7 +234,35 @@ actor Pelota {
 
 ---
 
-## 10. Guía Rápida de Errores Comunes
+## 10. Tabla de los 20 Tokens Oficiales (`TokenType`)
+
+| # | Token | Categoría | Lexemas / Patrón |
+| :-: | :--- | :--- | :--- |
+| 1 | `KW_ACTOR` | Palabra Reservada | `actor` |
+| 2 | `KW_PROPIEDAD` | Palabra Reservada | `propiedad` |
+| 3 | `KW_REGLA` | Palabra Reservada | `regla` |
+| 4 | `KW_SI` | Palabra Reservada | `si` |
+| 5 | `KW_SINO` | Palabra Reservada | `sino` |
+| 6 | `TYPE_ENTERO` | Tipo de Dato | `entero` |
+| 7 | `TYPE_REAL` | Tipo de Dato | `real` |
+| 8 | `TYPE_BOOL` | Tipo de Dato | `booleano` |
+| 9 | `EVT_SYS` | Dominio (Evento) | `al_iniciar`, `al_presionar`, `al_colisionar` |
+| 10 | `ACT_SYS` | Dominio (Acción) | `aplicar_impulso`, `destruir`, `mover`, `crear` |
+| 11 | `ID` | Identificador | `[a-zA-Z_][a-zA-Z0-9_]*` |
+| 12 | `LIT_INT` | Literal Entero | `0` o `[1-9][0-9]*` |
+| 13 | `LIT_REAL` | Literal Real | `(0 \| [1-9][0-9]*).[0-9]+` |
+| 14 | `LIT_BOOL` | Literal Booleano | `verdadero`, `falso` |
+| 15 | `OP_REL` | Operador Relacional | `==`, `!=`, `<`, `>`, `<=`, `>=` |
+| 16 | `OP_ASIG` | Operador Asignación | `=` |
+| 17 | `OP_ARIT` | Operador Aritmético | `+`, `-`, `*`, `/` |
+| 18 | `DELIM_LLAVE` | Delimitador | `{`, `}` |
+| 19 | `DELIM_PAREN` | Delimitador | `(`, `)` |
+| 20 | `DELIM_SEP` | Delimitador | `:`, `;`, `,` |
+| — | `EOF` | Fin de Archivo | Fin de entrada |
+
+---
+
+## 11. Catálogo Completo de Errores
 
 | Código | Fase | Causa frecuente | Cómo corregirlo |
 | :--- | :--- | :--- | :--- |
@@ -248,6 +270,16 @@ actor Pelota {
 | `L002` | Léxico | Cero a la izquierda (`05`) | Escribe `5` |
 | `L003` | Léxico | Real sin decimales (`5.`) | Escribe `5.0` o `5` |
 | `L201` | Léxico | `!` aislado (`!x`) | Usa `!=` para comparar desigualdad |
+| `L203` | Léxico | Carácter fuera del alfabeto $\Sigma$ (ej. `@`, `"`) | Elimina el carácter no válido |
+| `S001` | Sintáctico | Token inesperado o faltante (`;`, `:`, `=`, `(`, `)`) | Revisa la puntuación de la línea |
+| `S002` | Sintáctico | Archivo vacío (sin ningún `actor`) | Declara al menos un `actor Nombre { ... }` |
+| `S003` | Sintáctico | Bloque de `actor` sin `}` de cierre | Agrega `}` al final del bloque del actor |
+| `S004` | Sintáctico | Declaración inválida dentro de `actor` | Usa solo `propiedad` o `regla` dentro de `actor` |
+| `S005` | Sintáctico | Parámetro de evento inválido en `regla` | Usa un identificador válido entre `(...)` |
+| `S006` | Sintáctico | Bloque `{ ... }` de regla o `si` sin `}` | Cierra el bloque con `}` |
+| `S007` | Sintáctico | Sentencia inesperada dentro de bloque | Usa asignación, `si`/`sino` o acción del sistema |
+| `S008` | Sintáctico | Expresión aritmética o relacional inválida | Verifica operandos, operadores y paréntesis |
+| `S009` | Sintáctico | `propiedad` declarada después de una `regla` | Mueve todas las `propiedad`es antes de la primera `regla` |
 | `L203` | Léxico | Carácter inválido (`@`, `"`, etc.) | Elimina el carácter no permitido |
 | `S001` | Sintáctico | Falta `;`, `:`, `=` o paréntesis | Revisa la puntuación de la línea marcada |
 | `S009` | Sintáctico | `propiedad` escrita después de una `regla` | Mueve todas las `propiedad`es al inicio del `actor` |

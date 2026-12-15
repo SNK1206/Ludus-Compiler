@@ -1,4 +1,4 @@
-"""Punto de entrada CLI de Ludus-DSL (`lex`, `ast`, `symbols`, `check`, `gui`)."""
+"""Punto de entrada CLI de Ludus-DSL (`lex`, `ast`, `check`, `gui`)."""
 
 import argparse
 import sys
@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Annotated
 
 from ludus.core.errors import LudusError
-from ludus.lexer.scanner import tokenize
+from ludus.lexer.scanner import tokenize, tokenize_with_recovery
 from ludus.parser.ast_nodes import (
     AccionNode,
     AsignacionNode,
@@ -14,7 +14,6 @@ from ludus.parser.ast_nodes import (
     ProgramNode,
 )
 from ludus.parser.parser import parse, parse_with_recovery
-from ludus.semantic.analyzer import analyze, analyze_with_recovery
 
 
 def _read_source(file_path: Path) -> str:
@@ -64,7 +63,7 @@ def cmd_lex(file_path: Path) -> None:
         table.add_column("Lexema", style="green")
         for tok in tokens:
             table.add_row(str(tok.line), str(tok.column), tok.type.name, repr(tok.lexeme))
-        Console().print(table)
+        Console(width=140).print(table)
     except ImportError:
         for tok in tokens:
             print(f"{tok.line:>3}:{tok.column:<3} {tok.type.name:<14} {tok.lexeme!r}")
@@ -78,65 +77,24 @@ def cmd_ast(file_path: Path) -> None:
     print(_format_ast(program))
 
 
-def cmd_symbols(file_path: Path) -> None:
-    """Construye e imprime la Tabla de Símbolos (actores, propiedades, tipos y ubicación)."""
-    source = _read_source(file_path)
-    tokens = tokenize(source)
-    program = parse(tokens)
-    symbol_table = analyze(program)
-
-    try:
-        from rich.console import Console
-        from rich.table import Table
-
-        table = Table(title=f"Tabla de Símbolos: {file_path.name}")
-        table.add_column("Actor", style="cyan")
-        table.add_column("Propiedad", style="green")
-        table.add_column("Tipo", style="yellow")
-        table.add_column("Valor Inicial")
-        table.add_column("Ubicación", justify="right")
-        for actor_name, scope in symbol_table.actors.items():
-            if not scope.properties:
-                table.add_row(actor_name, "-", "-", "-", f"L{scope.line}:C{scope.column}")
-                continue
-            for prop in scope.properties.values():
-                table.add_row(
-                    actor_name,
-                    prop.name,
-                    prop.data_type,
-                    repr(prop.initial_value),
-                    f"L{prop.line}:C{prop.column}",
-                )
-        Console().print(table)
-    except ImportError:
-        for actor_name, scope in symbol_table.actors.items():
-            print(f"Actor {actor_name} (L{scope.line}:C{scope.column}):")
-            for prop in scope.properties.values():
-                print(
-                    f"  - {prop.name}: {prop.data_type} = {prop.initial_value!r} "
-                    f"(L{prop.line}:C{prop.column})"
-                )
-
-
 def cmd_check(file_path: Path) -> None:
-    """Ejecuta lexer, parser con recuperación y análisis semántico con recuperación."""
+    """Ejecuta lexer y parser con recuperación de errores."""
     source = _read_source(file_path)
-    tokens = tokenize(source)
+    tokens, lexical_errors = tokenize_with_recovery(source)
+    if lexical_errors:
+        for lex_err in lexical_errors:
+            print(f"Error léxico: {lex_err}", file=sys.stderr)
+        raise SystemExit(1)
+
     program, syntax_errors = parse_with_recovery(tokens)
     if syntax_errors or program is None:
         for err in syntax_errors:
             print(f"Error sintáctico: {err}", file=sys.stderr)
         raise SystemExit(1)
 
-    symbol_table, semantic_errors = analyze_with_recovery(program)
-    if semantic_errors:
-        for sem_err in semantic_errors:
-            print(f"Error semántico: {sem_err}", file=sys.stderr)
-        raise SystemExit(1)
-
-    total_props = sum(len(scope.properties) for scope in symbol_table.actors.values())
+    total_props = sum(len(actor.properties) for actor in program.actors)
     print(
-        f"Verificación exitosa: {len(symbol_table.actors)} actor(es) y "
+        f"Verificación exitosa: {len(program.actors)} actor(es) y "
         f"{total_props} propiedad(es) válidas."
     )
 
@@ -154,7 +112,7 @@ def _run_with_argparse(argv: list[str] | None = None) -> int:
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    for name in ("lex", "ast", "symbols", "check"):
+    for name in ("lex", "ast", "check"):
         p = sub.add_parser(name)
         p.add_argument("file", type=Path)
 
@@ -167,8 +125,6 @@ def _run_with_argparse(argv: list[str] | None = None) -> int:
             cmd_lex(args.file)
         elif args.command == "ast":
             cmd_ast(args.file)
-        elif args.command == "symbols":
-            cmd_symbols(args.file)
         elif args.command == "check":
             cmd_check(args.file)
         elif args.command == "gui":
@@ -198,14 +154,6 @@ def app() -> None:
         def _ast(file: Path) -> None:
             try:
                 cmd_ast(file)
-            except LudusError as exc:
-                typer.echo(f"Error de compilación: {exc}", err=True)
-                raise typer.Exit(code=1) from exc
-
-        @cli.command("symbols")
-        def _symbols(file: Path) -> None:
-            try:
-                cmd_symbols(file)
             except LudusError as exc:
                 typer.echo(f"Error de compilación: {exc}", err=True)
                 raise typer.Exit(code=1) from exc

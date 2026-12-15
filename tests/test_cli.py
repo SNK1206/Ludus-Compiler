@@ -1,4 +1,4 @@
-"""Pruebas de integración para la CLI (`lex`, `ast`, `symbols`, `check`)."""
+"""Pruebas de integración para la CLI (`lex`, `ast`, `check`)."""
 
 import io
 import sys
@@ -8,8 +8,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from ludus.core.errors import LexicalError
-from ludus.main import _run_with_argparse, cmd_ast, cmd_check, cmd_lex, cmd_symbols
+from ludus.main import _run_with_argparse, cmd_ast, cmd_check, cmd_lex
 
 
 class TestCLI(unittest.TestCase):
@@ -19,17 +18,15 @@ class TestCLI(unittest.TestCase):
         self.bad_lex = self.examples_dir / "errores_lexicos.lud"
         self.bad_syn = self.examples_dir / "errores_sintacticos.lud"
 
-    def test_cmd_lex_and_ast_and_symbols_and_check_success(self) -> None:
+    def test_cmd_lex_and_ast_and_check_success(self) -> None:
         out = io.StringIO()
         with redirect_stdout(out):
             cmd_lex(self.canonical)
             cmd_ast(self.canonical)
-            cmd_symbols(self.canonical)
             cmd_check(self.canonical)
         text = out.getvalue()
         self.assertIn("KW_ACTOR", text)
         self.assertIn("ProgramNode", text)
-        self.assertIn("Jugador", text)
         self.assertIn("Verificación exitosa", text)
 
     def test_argparse_exit_codes_success_and_failure(self) -> None:
@@ -45,16 +42,15 @@ class TestCLI(unittest.TestCase):
         self.assertIn("Error sintáctico", err_buf.getvalue())
 
     def test_lexical_error_does_not_turn_into_syntax_error(self) -> None:
-        with self.assertRaises(LexicalError) as ctx:
-            cmd_check(self.bad_lex)
-        self.assertEqual(ctx.exception.code, "L002")
-
         err_buf = io.StringIO()
-        with redirect_stderr(err_buf):
-            code = _run_with_argparse(["check", str(self.bad_lex)])
-        self.assertEqual(code, 1)
-        self.assertIn("[L002]", err_buf.getvalue())
-        self.assertNotIn("Error sintáctico", err_buf.getvalue())
+        with redirect_stderr(err_buf), self.assertRaises(SystemExit) as ctx:
+            cmd_check(self.bad_lex)
+        self.assertEqual(ctx.exception.code, 1)
+        output = err_buf.getvalue()
+        self.assertIn("[L002]", output)
+        self.assertIn("[L201]", output)
+        self.assertIn("[L001]", output)
+        self.assertNotIn("Error sintáctico", output)
 
     def test_nonexistent_file_exits_with_code_1(self) -> None:
         err_buf = io.StringIO()
@@ -82,7 +78,5 @@ class TestCLI(unittest.TestCase):
             redirect_stdout(buf),
         ):
             cmd_lex(self.canonical)
-            cmd_symbols(self.canonical)
         text = buf.getvalue()
         self.assertIn("KW_ACTOR", text)
-        self.assertIn("Actor Jugador", text)

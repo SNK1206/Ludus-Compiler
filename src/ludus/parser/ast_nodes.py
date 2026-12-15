@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class ASTNode:
     """Clase base para todos los nodos del AST."""
 
@@ -11,17 +11,17 @@ class ASTNode:
     column: int
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class ExprNode(ASTNode):
     """Nodo base para expresiones."""
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class StmtNode(ASTNode):
     """Nodo base para sentencias."""
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class LiteralNode(ExprNode):
     """Literal primitivo (entero, real o booleano)."""
 
@@ -29,14 +29,14 @@ class LiteralNode(ExprNode):
     literal_type: str  # "entero", "real", "booleano"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class IdentifierNode(ExprNode):
     """Referencia a una propiedad, tecla o actor por nombre."""
 
     name: str
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class UnaryOpNode(ExprNode):
     """Operación unaria aritmética ('-')."""
 
@@ -44,7 +44,7 @@ class UnaryOpNode(ExprNode):
     operand: ExprNode
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class BinOpNode(ExprNode):
     """Operación binaria aritmética (+, -, *, /) o relacional (==, !=, <, <=, >, >=)."""
 
@@ -53,7 +53,7 @@ class BinOpNode(ExprNode):
     right: ExprNode
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class AsignacionNode(StmtNode):
     """Sentencia de asignación: `propiedad = expr;`."""
 
@@ -61,7 +61,7 @@ class AsignacionNode(StmtNode):
     value: ExprNode
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class AccionNode(StmtNode):
     """Invocación de acción del sistema: `aplicar_impulso`, `destruir`, `mover`, `crear`."""
 
@@ -69,7 +69,7 @@ class AccionNode(StmtNode):
     args: tuple[ExprNode, ...]
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class CondicionalNode(StmtNode):
     """Sentencia condicional `si (cond) { ... } [sino { ... }]`."""
 
@@ -78,7 +78,7 @@ class CondicionalNode(StmtNode):
     else_body: tuple[StmtNode, ...] = ()
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class ReglaNode(ASTNode):
     """Bloque reactivo `regla evento[(arg)] { ... }`."""
 
@@ -87,7 +87,7 @@ class ReglaNode(ASTNode):
     body: tuple[StmtNode, ...]
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class PropiedadNode(ASTNode):
     """Declaración de propiedad `propiedad nombre : tipo = valor;`."""
 
@@ -96,7 +96,7 @@ class PropiedadNode(ASTNode):
     initial_value: ExprNode
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class ActorNode(ASTNode):
     """Declaración de actor `actor Nombre { ... }`."""
 
@@ -105,7 +105,7 @@ class ActorNode(ASTNode):
     rules: tuple[ReglaNode, ...]
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class ProgramNode(ASTNode):
     """Nodo raíz del programa Ludus-DSL (`Programa -> Actor+`)."""
 
