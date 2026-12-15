@@ -18,6 +18,12 @@ ERROR_CATALOG: tuple[tuple[str, str, str, str], ...] = (
     ("L001", "Léxico", "Comentario de bloque '/*' sin cerrar antes de EOF.", "/* comentario"),
     ("L002", "Léxico", "Literal numérico con ceros a la izquierda.", "05"),
     ("L003", "Léxico", "Número real mal formado sin dígitos decimales.", "5."),
+    (
+        "L004",
+        "Léxico",
+        "Palabra reservada mal escrita (con sugerencia).",
+        "propdad vidas : entero = 3;",
+    ),
     ("L201", "Léxico", "Carácter '!' aislado; use '!=' para desigualdad.", "si (!x) {}"),
     ("L203", "Léxico", "Carácter inesperado o fuera del alfabeto Σ.", "@"),
     (
@@ -50,6 +56,9 @@ ERROR_SOLUTIONS: dict[str, str] = {
     "L001": "Agrega el delimitador de cierre '*/' al finalizar el comentario de bloque.",
     "L002": "Elimina los ceros iniciales (usa '5' en vez de '05', o '0.5' para decimales).",
     "L003": "Agrega al menos un dígito decimal después del punto (ej. '5.0') o quita el punto.",
+    "L004": (
+        "Corrige la palabra reservada según la sugerencia (ej. 'propiedad', 'actor', 'entero')."
+    ),
     "L201": "El operador de desigualdad es '!='; no existe el operador unario '!'.",
     "L203": "Elimina el carácter ajeno al alfabeto Σ (como '@', '#', '$' o comillas '\"').",
     "S001": "Verifica que la sentencia incluya ':', '=', '(' / ')' y ';' en el orden esperado.",
@@ -67,6 +76,7 @@ ERROR_SNIPPETS: dict[str, str] = {
     "L001": "actor Demo {\n    /* comentario sin cerrar\n}\n",
     "L002": "actor Demo {\n    propiedad vidas : entero = 05;\n}\n",
     "L003": "actor Demo {\n    propiedad gravedad : real = 5.;\n}\n",
+    "L004": "actor Demo {\n    propdad vidas : entreo = 3;\n}\n",
     "L201": (
         "actor Demo {\n"
         "    propiedad x : entero = 1;\n"

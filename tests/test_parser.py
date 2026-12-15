@@ -123,8 +123,8 @@ class TestParser(unittest.TestCase):
 
     def test_parse_with_recovery_terminates_on_deleted_letters(self) -> None:
         cases = [
-            "acto Jugador { propiedad vidas : entero = 3; }",
-            "actor Jugador { propieda vidas : entero = 3; }",
+            "actor { propiedad vidas : entero = 3; }",
+            "actor Jugador { propiedad : entero = 3; }",
             "actor Jugador { regla al_iniciar { propiedad x : entero = 1; } }",
             "actor Jugador { regla al_iniciar mover(1, 0); }",
         ]

@@ -176,3 +176,61 @@ class TestLexer(unittest.TestCase):
         traces, trace_errors = tokenize_with_trace_and_recovery(src)
         self.assertEqual([e.code for e in trace_errors], ["L002", "L201", "L001"])
         self.assertEqual([t.token for t in traces], tokens)
+
+    def test_error_l004_misspelled_keywords_and_recovery(self) -> None:
+        with self.assertRaises(LexicalError) as ctx:
+            tokenize("actor Jugador { propdad vidas : entero = 3; }")
+        self.assertEqual(ctx.exception.code, "L004")
+        self.assertIn("propiedad", str(ctx.exception))
+
+        src = (
+            "actr Jugador {\n"
+            "    propdad vidas : entreo = 3;\n"
+            "    regla al_presonar(TECLA_ESPACIO) {\n"
+            "        si (Verdadero == verdadero) {\n"
+            "            mver(5, 0);\n"
+            "        }\n"
+            "    }\n"
+            "}\n"
+        )
+        tokens, errors = tokenize_with_recovery(src)
+        self.assertEqual([e.code for e in errors], ["L004", "L004", "L004", "L004", "L004", "L004"])
+        self.assertIn("actor", str(errors[0]))
+        self.assertIn("propiedad", str(errors[1]))
+        self.assertIn("entero", str(errors[2]))
+        self.assertIn("al_presionar", str(errors[3]))
+        self.assertIn("verdadero", str(errors[4]))
+        self.assertIn("mover", str(errors[5]))
+
+        # En Modo Pánico emite los tokens recuperados para permitir análisis estructural
+        recovered_types = [t.type for t in tokens]
+        self.assertIn(TokenType.KW_ACTOR, recovered_types)
+        self.assertIn(TokenType.KW_PROPIEDAD, recovered_types)
+        self.assertIn(TokenType.TYPE_ENTERO, recovered_types)
+        self.assertIn(TokenType.EVT_SYS, recovered_types)
+        self.assertIn(TokenType.ACT_SYS, recovered_types)
+
+    def test_error_l004_has_zero_false_positives_on_valid_identifiers(self) -> None:
+        src = """
+        actor Jugador {
+            propiedad en_suelo : booleano = verdadero;
+            propiedad actor_1 : entero = 0;
+            propiedad vidas : entero = 3;
+            propiedad vx : real = 1.5;
+            regla al_presionar(TECLA_ESPACIO) {
+                al_actualizar = 1;
+                imprimir = 2;
+                no = 3;
+            }
+        }
+        """
+        tokens, errors = tokenize_with_recovery(src)
+        self.assertEqual(errors, [])
+        self.assertEqual(tokens[-1].type, TokenType.EOF)
+
+        examples_dir = Path(__file__).resolve().parents[1] / "examples"
+        for name in ("juego_plataforma.lud", "pong_basico.lud", "escalador.lud"):
+            _, ex_errors = tokenize_with_recovery(
+                (examples_dir / name).read_text(encoding="utf-8")
+            )
+            self.assertEqual(ex_errors, [], msg=f"Falso positivo en {name}")

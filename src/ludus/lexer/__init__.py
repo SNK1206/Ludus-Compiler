@@ -6,6 +6,7 @@ from ludus.lexer.dfa_table import (
     TRANSITIONS,
     DFAState,
     lookup_keyword,
+    match_misspelled_keyword,
 )
 from ludus.lexer.scanner import (
     Lexer,
@@ -24,6 +25,7 @@ __all__ = [
     "TRANSITIONS",
     "TokenTrace",
     "lookup_keyword",
+    "match_misspelled_keyword",
     "tokenize",
     "tokenize_with_recovery",
     "tokenize_with_trace",

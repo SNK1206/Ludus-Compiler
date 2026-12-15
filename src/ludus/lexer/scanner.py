@@ -11,6 +11,7 @@ from ludus.core.errors import (
     isolated_bang_error,
     leading_zero_error,
     malformed_real_error,
+    misspelled_keyword_error,
     unclosed_block_comment,
     unexpected_char_error,
 )
@@ -21,6 +22,7 @@ from ludus.lexer.dfa_table import (
     DFAState,
     classify_char,
     lookup_keyword,
+    match_misspelled_keyword,
 )
 
 
@@ -48,6 +50,8 @@ class Lexer:
         self._trace_enabled = False
         self._current_trace: list[str] = []
         self._last_state: DFAState = DFAState.Q0
+        self._recover_mode = False
+        self._recovery_errors: list[LexicalError] | None = None
 
     def _record(self, step: str) -> None:
         if self._trace_enabled:
@@ -130,7 +134,25 @@ class Lexer:
                     self.retract()
                 break
             self._record_transition("q1", ch, "q1")
-        return self._make_token(lookup_keyword(self._current_lexeme()))
+        lexeme = self._current_lexeme()
+        tok_type = lookup_keyword(lexeme)
+        if tok_type == TokenType.ID:
+            misspelled = match_misspelled_keyword(lexeme)
+            if misspelled is not None:
+                expected_kw, expected_type = misspelled
+                err = misspelled_keyword_error(
+                    lexeme, expected_kw, self.token_line, self.token_column
+                )
+                if self._recover_mode and self._recovery_errors is not None:
+                    self._recovery_errors.append(err)
+                    return Token(
+                        type=expected_type,
+                        lexeme=expected_kw,
+                        line=self.token_line,
+                        column=self.token_column,
+                    )
+                raise err
+        return self._make_token(tok_type)
 
     def _scan_number(self, start_state: DFAState) -> Token:
         """Estados q2 (entero > 0), q3 (cero), q10 ('.') y q11 (real)."""
@@ -256,10 +278,14 @@ class Lexer:
     ) -> tuple[list[Token], list[TokenTrace], list[LexicalError]]:
         """Motor unificado de escaneo con soporte opcional de traza δ(q, c) y Modo Pánico."""
         prev = self._trace_enabled
+        prev_recover = self._recover_mode
+        prev_errs = self._recovery_errors
         self._trace_enabled = trace
+        self._recover_mode = recover
         tokens: list[Token] = []
         traces: list[TokenTrace] = []
         errors: list[LexicalError] = []
+        self._recovery_errors = errors if recover else None
         try:
             while True:
                 pos_before = self.forward
@@ -289,6 +315,8 @@ class Lexer:
                     return (tokens, traces, errors)
         finally:
             self._trace_enabled = prev
+            self._recover_mode = prev_recover
+            self._recovery_errors = prev_errs
 
     def tokenize(self) -> list[Token]:
         """Escanea todo el código fuente y retorna la lista completa de tokens (incluye EOF)."""

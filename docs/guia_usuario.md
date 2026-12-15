@@ -269,6 +269,7 @@ actor Pelota {
 | `L001` | Léxico | Falta `*/` de cierre en comentario de bloque | Agrega `*/` al final del comentario |
 | `L002` | Léxico | Cero a la izquierda (`05`) | Escribe `5` |
 | `L003` | Léxico | Real sin decimales (`5.`) | Escribe `5.0` o `5` |
+| `L004` | Léxico | Palabra reservada mal escrita (`propdad`) | Corrige la palabra según la sugerencia (`propiedad`) |
 | `L201` | Léxico | `!` aislado (`!x`) | Usa `!=` para comparar desigualdad |
 | `L203` | Léxico | Carácter fuera del alfabeto $\Sigma$ (ej. `@`, `"`) | Elimina el carácter no válido |
 | `S001` | Sintáctico | Token inesperado o faltante (`;`, `:`, `=`, `(`, `)`) | Revisa la puntuación de la línea |

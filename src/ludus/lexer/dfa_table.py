@@ -172,3 +172,69 @@ KEYWORDS: dict[str, TokenType] = {
 def lookup_keyword(lexeme: str) -> TokenType:
     """Desambigua un identificador frente a palabras reservadas en tiempo O(1)."""
     return KEYWORDS.get(lexeme, TokenType.ID)
+
+
+def _damerau_levenshtein(a: str, b: str) -> int:
+    """Calcula la distancia Damerau-Levenshtein carácter por carácter (sin `re`)."""
+    la, lb = len(a), len(b)
+    dp = [[0] * (lb + 1) for _ in range(la + 1)]
+    for i in range(la + 1):
+        dp[i][0] = i
+    for j in range(lb + 1):
+        dp[0][j] = j
+
+    for i in range(1, la + 1):
+        for j in range(1, lb + 1):
+            cost = 0 if a[i - 1] == b[j - 1] else 1
+            best = min(
+                dp[i - 1][j] + 1,       # borrado
+                dp[i][j - 1] + 1,       # inserción
+                dp[i - 1][j - 1] + cost,  # sustitución
+            )
+            if i > 1 and j > 1 and a[i - 1] == b[j - 2] and a[i - 2] == b[j - 1]:
+                best = min(best, dp[i - 2][j - 2] + 1)  # transposición adyacente
+            dp[i][j] = best
+    return dp[la][lb]
+
+
+def match_misspelled_keyword(lexeme: str) -> tuple[str, TokenType] | None:
+    """Detecta palabras reservadas mal escritas evitando falsos positivos en `ID`."""
+    if not lexeme or lexeme in KEYWORDS or lexeme.startswith("TECLA_"):
+        return None
+
+    lower = lexeme.lower()
+    # 1. Coincidencia exacta ignorando mayúsculas/minúsculas (ej. ACTOR, Propiedad, Verdadero)
+    if lower in KEYWORDS:
+        return (lower, KEYWORDS[lower])
+
+    # 2. Protege identificadores compuestos (en_suelo, actor_1) y nombres PascalCase (Jugador)
+    if "_" in lexeme and not (lower.startswith("al_") or lower.startswith("aplicar_")):
+        return None
+    if lexeme[0].isupper():
+        return None
+
+    # 3. Palabra reservada corta ('si')
+    if lower == "sii":
+        return ("si", TokenType.KW_SI)
+    if len(lower) < 3:
+        return None
+
+    # 4. Distancia Damerau-Levenshtein sobre palabras reservadas de longitud >= 4
+    best_kw: str | None = None
+    best_dist = 99
+    for kw in KEYWORDS:
+        if len(kw) < 4:
+            continue
+        max_dist = 2 if len(kw) >= 8 else 1
+        if abs(len(lower) - len(kw)) > max_dist:
+            continue
+        dist = _damerau_levenshtein(lower, kw)
+        if dist <= max_dist:
+            similarity = 1.0 - (dist / max(len(lower), len(kw)))
+            if (len(kw) < 8 or similarity >= 0.75) and dist < best_dist:
+                best_dist = dist
+                best_kw = kw
+
+    if best_kw is not None:
+        return (best_kw, KEYWORDS[best_kw])
+    return None

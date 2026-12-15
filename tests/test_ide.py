@@ -63,7 +63,7 @@ class TestIDE(unittest.TestCase):
 
     def test_reference_catalogs_cover_all_errors_tokens_and_dfa_states(self) -> None:
         error_codes = {code for code, _, _, _ in ERROR_CATALOG}
-        for code in ("L001", "L002", "L003", "L201", "L203"):
+        for code in ("L001", "L002", "L003", "L004", "L201", "L203"):
             self.assertIn(code, error_codes)
         for idx in range(1, 10):
             self.assertIn(f"S00{idx}", error_codes)
@@ -162,7 +162,7 @@ class TestIDE(unittest.TestCase):
                 _, syn_errs = parse_with_recovery(tokens)
                 self.assertIn(code, [e.code for e in syn_errs], msg=f"Snippet para {code} falló")
 
-        self.assertEqual(len(filter_error_catalog("Léxico")), 5)
+        self.assertEqual(len(filter_error_catalog("Léxico")), 6)
         self.assertEqual(len(filter_error_catalog("Sintáctico")), 9)
         self.assertGreaterEqual(len(filter_error_catalog("Todos", "S009")), 1)
         self.assertEqual(len(filter_token_catalog("Todos")), 21)

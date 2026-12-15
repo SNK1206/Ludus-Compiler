@@ -81,3 +81,15 @@ def unexpected_char_error(char: str, line: int, column: int) -> LexicalError:
         line,
         column,
     )
+
+
+def misspelled_keyword_error(
+    lexeme: str, suggestion: str, line: int, column: int
+) -> LexicalError:
+    """Error L004: Palabra reservada mal escrita detectada tras estado q1."""
+    return LexicalError(
+        "L004",
+        f"Palabra reservada mal escrita '{lexeme}'. ¿Quisiste escribir '{suggestion}'?",
+        line,
+        column,
+    )

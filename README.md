@@ -57,6 +57,7 @@ Para la especificación completa de estados del AFD (`q0`–`q12`), consulta [do
 | `L001` | Léxico | Comentario de bloque `/*` sin cerrar antes del fin de archivo (`EOF`). |
 | `L002` | Léxico | Literal numérico con ceros a la izquierda no permitido (ej. `05`). |
 | `L003` | Léxico | Número real mal formado sin dígitos decimales (ej. `5.`). |
+| `L004` | Léxico | Palabra reservada mal escrita (con sugerencia, ej. `propdad`). |
 | `L201` | Léxico | Carácter `!` aislado; debe usarse `!=` para desigualdad. |
 | `L203` | Léxico | Carácter inesperado o fuera del alfabeto $\Sigma$ (ej. `@`, `"`). |
 | `S001` | Sintáctico | Token inesperado o faltante (`;`, `:`, `=`, `(`, `)`). |

@@ -47,5 +47,6 @@
 - `L001`: Comentario de bloque `/*` sin cerrar antes de EOF.
 - `L002`: Literal numérico con ceros a la izquierda (ej. `05`).
 - `L003`: Número real mal formado sin dígitos tras el punto (ej. `5.`).
+- `L004`: Palabra reservada mal escrita (ej. `propdad` -> `propiedad`).
 - `L201`: Carácter `!` aislado (se esperaba `=`).
 - `L203`: Carácter no reconocido.
