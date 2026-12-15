@@ -25,7 +25,11 @@ class TestCLI(unittest.TestCase):
             cmd_ast(self.canonical)
             cmd_check(self.canonical)
         text = out.getvalue()
+        self.assertIn("Lexema", text)
+        self.assertIn("Patrón", text)
+        self.assertIn("Coordenadas", text)
         self.assertIn("KW_ACTOR", text)
+        self.assertIn("L2:C1", text)
         self.assertIn("ProgramNode", text)
         self.assertIn("Verificación exitosa", text)
 
@@ -80,3 +84,4 @@ class TestCLI(unittest.TestCase):
             cmd_lex(self.canonical)
         text = buf.getvalue()
         self.assertIn("KW_ACTOR", text)
+        self.assertIn("L2:C1", text)

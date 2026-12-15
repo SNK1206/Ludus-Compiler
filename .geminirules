@@ -1,3 +1,0 @@
-# Contexto global para Gemini en Ludus-DSL
-- Lenguaje: Ludus-DSL (`.lud`), compilador Front-End (Léxico y Sintáctico) e IDE en Python.
-- Lexer AFD manual sin `re` (`q0`..`q12`) y Parser Descendente Recursivo LL(1) con recuperación en Modo Pánico.

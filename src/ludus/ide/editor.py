@@ -1,6 +1,8 @@
 """Editor de código `.lud` con numeración de líneas, resaltado léxico y marcas de error."""
 
 import tkinter as tk
+from collections.abc import Callable
+from tkinter import ttk
 from typing import Any
 
 from ludus.core.tokens import Token, TokenType
@@ -49,8 +51,13 @@ _TOKEN_TAG_MAP: dict[TokenType, str] = {
 class CodeEditor(tk.Frame):
     """Editor de texto con barra de números de línea y resaltado impulsado por el Lexer."""
 
-    def __init__(self, master: tk.Misc) -> None:
+    def __init__(
+        self,
+        master: tk.Misc,
+        on_cursor_moved: Callable[[int, int], None] | None = None,
+    ) -> None:
         super().__init__(master, bg="#181825")
+        self._on_cursor_moved = on_cursor_moved
 
         self._line_numbers = tk.Text(
             self,
@@ -67,7 +74,7 @@ class CodeEditor(tk.Frame):
         )
         self._line_numbers.pack(side="left", fill="y")
 
-        self._scrollbar = tk.Scrollbar(self, orient="vertical", command=self._on_scrollbar)
+        self._scrollbar = ttk.Scrollbar(self, orient="vertical", command=self._on_scrollbar)
         self._scrollbar.pack(side="right", fill="y")
 
         self.text = tk.Text(
@@ -89,12 +96,15 @@ class CodeEditor(tk.Frame):
         self._highlight_after_id: str | None = None
         self._configure_tags()
         self.text.bind("<KeyRelease>", self._on_content_changed)
+        self.text.bind("<ButtonRelease-1>", self._update_cursor_state)
         self.text.bind("<MouseWheel>", self._sync_line_numbers)
         self.text.bind("<Button-4>", self._sync_line_numbers)
         self.text.bind("<Button-5>", self._sync_line_numbers)
         self._update_line_numbers()
+        self._update_cursor_state()
 
     def _configure_tags(self) -> None:
+        self.text.tag_configure("current_line", background="#2a2b3d")
         self.text.tag_configure("kw", foreground="#cba6f7", font=("Consolas", 11, "bold"))
         self.text.tag_configure("type", foreground="#89dceb")
         self.text.tag_configure("evt", foreground="#f9e2af")
@@ -105,6 +115,7 @@ class CodeEditor(tk.Frame):
         self.text.tag_configure("comment", foreground="#6c7086", font=("Consolas", 11, "italic"))
         self.text.tag_configure("error_line", background="#4a202a", underline=True)
         self.text.tag_configure("selected_token", background="#3b4261", foreground="#ffffff")
+        self.text.tag_lower("current_line")
 
     def _on_scrollbar(self, *args: Any) -> None:
         self.text.yview(*args)
@@ -117,7 +128,20 @@ class CodeEditor(tk.Frame):
     def _sync_line_numbers(self, _event: object = None) -> None:
         self._line_numbers.yview_moveto(self.text.yview()[0])
 
+    def get_cursor_position(self) -> tuple[int, int]:
+        """Retorna la posición actual `(línea, columna)` del cursor (base 1)."""
+        raw_line, raw_col = self.text.index("insert").split(".")
+        return (int(raw_line), int(raw_col) + 1)
+
+    def _update_cursor_state(self, _event: object = None) -> None:
+        self.text.tag_remove("current_line", "1.0", "end")
+        line, col = self.get_cursor_position()
+        self.text.tag_add("current_line", f"{line}.0", f"{line}.end+1c")
+        if self._on_cursor_moved is not None:
+            self._on_cursor_moved(line, col)
+
     def _on_content_changed(self, event: Any = None) -> None:
+        self._update_cursor_state()
         keysym = getattr(event, "keysym", "")
         if keysym in _NAV_KEYS:
             self._sync_line_numbers()
@@ -151,6 +175,7 @@ class CodeEditor(tk.Frame):
         self.clear_diagnostics()
         self._update_line_numbers()
         self.highlight_syntax()
+        self._update_cursor_state()
 
     def clear_diagnostics(self) -> None:
         """Limpia marcas de error y selección de token."""

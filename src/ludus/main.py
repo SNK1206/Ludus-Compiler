@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Annotated
 
 from ludus.core.errors import LudusError
+from ludus.core.tokens import token_pattern_for
 from ludus.lexer.scanner import tokenize, tokenize_with_recovery
 from ludus.parser.ast_nodes import (
     AccionNode,
@@ -55,18 +56,23 @@ def cmd_lex(file_path: Path) -> None:
     try:
         from rich.console import Console
         from rich.table import Table
+        from rich.text import Text
 
         table = Table(title=f"Tokens Léxicos: {file_path.name}")
-        table.add_column("Línea", justify="right")
-        table.add_column("Col", justify="right")
-        table.add_column("Tipo", style="cyan")
         table.add_column("Lexema", style="green")
+        table.add_column("Patrón", style="cyan")
+        table.add_column("Coordenadas", justify="center")
         for tok in tokens:
-            table.add_row(str(tok.line), str(tok.column), tok.type.name, repr(tok.lexeme))
+            table.add_row(
+                Text(repr(tok.lexeme)),
+                Text(token_pattern_for(tok.type)),
+                f"L{tok.line}:C{tok.column}",
+            )
         Console(width=140).print(table)
     except ImportError:
         for tok in tokens:
-            print(f"{tok.line:>3}:{tok.column:<3} {tok.type.name:<14} {tok.lexeme!r}")
+            coords = f"L{tok.line}:C{tok.column}"
+            print(f"{tok.lexeme!r:<18} {token_pattern_for(tok.type):<42} {coords}")
 
 
 def cmd_ast(file_path: Path) -> None:

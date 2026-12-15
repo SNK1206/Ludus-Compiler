@@ -52,3 +52,33 @@ class Token:
 
     def __str__(self) -> str:
         return f"Token({self.type.name}, {self.lexeme!r}, L{self.line}:C{self.column})"
+
+
+TOKEN_PATTERNS: dict[TokenType, str] = {
+    TokenType.KW_ACTOR: "KW_ACTOR: actor",
+    TokenType.KW_PROPIEDAD: "KW_PROPIEDAD: propiedad",
+    TokenType.KW_REGLA: "KW_REGLA: regla",
+    TokenType.KW_SI: "KW_SI: si",
+    TokenType.KW_SINO: "KW_SINO: sino",
+    TokenType.TYPE_ENTERO: "TYPE_ENTERO: entero",
+    TokenType.TYPE_REAL: "TYPE_REAL: real",
+    TokenType.TYPE_BOOL: "TYPE_BOOL: booleano",
+    TokenType.EVT_SYS: "EVT_SYS: al_iniciar | al_presionar | al_colisionar",
+    TokenType.ACT_SYS: "ACT_SYS: aplicar_impulso | destruir | mover | crear",
+    TokenType.ID: "ID: [a-zA-Z_][a-zA-Z0-9_]*",
+    TokenType.LIT_INT: "LIT_INT: 0 | [1-9][0-9]*",
+    TokenType.LIT_REAL: "LIT_REAL: (0 | [1-9][0-9]*).[0-9]+",
+    TokenType.LIT_BOOL: "LIT_BOOL: verdadero | falso",
+    TokenType.OP_REL: "OP_REL: == | != | < | <= | > | >=",
+    TokenType.OP_ASIG: "OP_ASIG: =",
+    TokenType.OP_ARIT: "OP_ARIT: + | - | * | /",
+    TokenType.DELIM_LLAVE: "DELIM_LLAVE: { | }",
+    TokenType.DELIM_PAREN: "DELIM_PAREN: ( | )",
+    TokenType.DELIM_SEP: "DELIM_SEP: : | ; | ,",
+    TokenType.EOF: "EOF: <fin de archivo>",
+}
+
+
+def token_pattern_for(token_type: TokenType) -> str:
+    """Retorna el patrón formal legible asociado a un `TokenType`."""
+    return TOKEN_PATTERNS.get(token_type, token_type.name)
