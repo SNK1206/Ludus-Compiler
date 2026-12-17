@@ -1,0 +1,31 @@
+// Ejemplo 3: Errores léxicos (L002, L003, L004, L201, L203) y sintácticos (S001, S005, S007, S009)
+
+actr DemoMixto {
+    // Error L002: cero a la izquierda
+    propiedad vidas : entero = 03;
+
+    // Error S001: falta ':' antes del tipo
+    propiedad energia entero = 100;
+
+    // Error L004 ('propdad' -> 'propiedad') + Error L003 (real sin decimales)
+    propdad gravedad : real = 5.;
+
+    // Error L203: carácter '@' fuera del alfabeto Σ
+    propiedad bonus : entero = @;
+
+    // Error L201 ('!' aislado) + Error S007 ('= 10;') + Error L004 ('mver' -> 'mover')
+    regla al_iniciar {
+        si (!vidas) {
+            = 10;
+            mver(4, 0);
+        }
+    }
+
+    // Error S009: propiedad declarada después de una regla
+    propiedad puntaje : entero = 0;
+
+    // Error S005: parámetro numérico inválido en evento
+    regla al_presionar(999) {
+        mover(1, 0);
+    }
+}

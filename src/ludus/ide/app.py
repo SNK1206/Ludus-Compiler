@@ -13,6 +13,7 @@ _SRC_DIR = Path(__file__).resolve().parents[2]
 if str(_SRC_DIR) not in sys.path:
     sys.path.insert(0, str(_SRC_DIR))
 
+from ludus.core.errors import filter_cascade_syntax_errors  # noqa: E402
 from ludus.ide.ast_panel import ASTPanel  # noqa: E402
 from ludus.ide.console_panel import ConsolePanel  # noqa: E402
 from ludus.ide.editor import CodeEditor  # noqa: E402
@@ -419,21 +420,30 @@ class LudusIDE:
         traces, lexical_errors = tokenize_with_trace_and_recovery(source)
         self.lexer_panel.set_traces(traces)
         token_count = max(0, len(traces) - 1)  # sin contar EOF
-        if lexical_errors:
-            self.editor.highlight_error_lines([lex_err.line for lex_err in lexical_errors])
-            self._set_analysis_badges(token_count, "bloqueado", len(lexical_errors))
-            for lex_err in lexical_errors:
-                self.console.log_error(str(lex_err))
-            return
 
         tokens = [t.token for t in traces]
-        program, syntax_errors = parse_with_recovery(tokens)
-        if syntax_errors or program is None:
-            self.editor.highlight_error_lines([err.line for err in syntax_errors])
-            self._set_analysis_badges(token_count, "inválido", len(syntax_errors))
-            self.console.log_success(f"Análisis Léxico: {token_count} tokens reconocidos.")
-            for err in syntax_errors:
-                self.console.log_error(str(err))
+        program, raw_syntax_errors = parse_with_recovery(tokens)
+        syntax_errors = filter_cascade_syntax_errors(lexical_errors, raw_syntax_errors)
+
+        if lexical_errors or syntax_errors or program is None:
+            error_lines = [err.line for err in lexical_errors] + [
+                err.line for err in syntax_errors
+            ]
+            self.editor.highlight_error_lines(error_lines)
+            total_errors = len(lexical_errors) + len(syntax_errors)
+            if lexical_errors and syntax_errors:
+                ast_status = "inválido (léx+sint)"
+            elif lexical_errors:
+                ast_status = "bloqueado"
+            else:
+                ast_status = "inválido"
+            self._set_analysis_badges(token_count, ast_status, total_errors)
+            if not lexical_errors:
+                self.console.log_success(f"Análisis Léxico: {token_count} tokens reconocidos.")
+            for lex_err in lexical_errors:
+                self.console.log_error(str(lex_err))
+            for syn_err in syntax_errors:
+                self.console.log_error(str(syn_err))
             return
 
         self.ast_panel.set_ast(program)

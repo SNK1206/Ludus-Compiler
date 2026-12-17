@@ -1,0 +1,26 @@
+// Ejemplo 2: Puros errores sintácticos (0 errores léxicos; S001, S004, S005, S007, S008 y S009)
+
+actor DemoSintactico {
+    // Error S001: falta ':' antes del tipo de dato
+    propiedad vidas entero = 3;
+
+    // Error S008: expresión aritmética incompleta
+    propiedad velocidad : entero = (10 + );
+
+    // Error S004: sentencia suelta directamente dentro de 'actor'
+    mover(2, 0);
+
+    regla al_iniciar {
+        // Error S007: sentencia inesperada dentro de bloque
+        = 50;
+        mover(5, 0);
+    }
+
+    // Error S009: propiedad declarada después de una regla
+    propiedad gravedad : real = 9.81;
+
+    // Error S005: parámetro de evento inválido (número en vez de ID)
+    regla al_presionar(123) {
+        mover(1, 0);
+    }
+}

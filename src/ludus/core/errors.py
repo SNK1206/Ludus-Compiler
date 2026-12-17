@@ -93,3 +93,24 @@ def misspelled_keyword_error(
         line,
         column,
     )
+
+
+def filter_cascade_syntax_errors(
+    lexical_errors: list[LexicalError],
+    syntax_errors: list[SyntaxErrorLudus],
+) -> list[SyntaxErrorLudus]:
+    """Descarta errores sintácticos en cascada causados por tokens omitidos en el lexer.
+
+    Los errores léxicos distintos de ``L004`` omiten el lexema inválido del flujo de tokens,
+    por lo que cualquier error sintáctico en esa misma línea es un efecto colateral.
+    ``L004`` sí emite el token recuperado, por lo que su línea sigue siendo verificable.
+    Además, cuando hay errores léxicos se descarta ``S002`` (programa vacío).
+    """
+    if not lexical_errors:
+        return syntax_errors
+    dropped_token_lines = {err.line for err in lexical_errors if err.code != "L004"}
+    return [
+        err
+        for err in syntax_errors
+        if err.code != "S002" and err.line not in dropped_token_lines
+    ]

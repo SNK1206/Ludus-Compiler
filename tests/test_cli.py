@@ -56,6 +56,18 @@ class TestCLI(unittest.TestCase):
         self.assertIn("[L001]", output)
         self.assertNotIn("Error sintáctico", output)
 
+    def test_mixed_lexical_and_syntax_errors_both_reported(self) -> None:
+        mixed_path = self.examples_dir / "demo_errores_mixtos.lud"
+        err_buf = io.StringIO()
+        with redirect_stderr(err_buf), self.assertRaises(SystemExit) as ctx:
+            cmd_check(mixed_path)
+        self.assertEqual(ctx.exception.code, 1)
+        output = err_buf.getvalue()
+        for code in ("[L002]", "[L003]", "[L004]", "[L201]", "[L203]"):
+            self.assertIn(code, output)
+        for code in ("[S001]", "[S005]", "[S007]", "[S009]"):
+            self.assertIn(code, output)
+
     def test_nonexistent_file_exits_with_code_1(self) -> None:
         err_buf = io.StringIO()
         with redirect_stderr(err_buf), self.assertRaises(SystemExit) as ctx:

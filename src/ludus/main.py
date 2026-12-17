@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 from typing import Annotated
 
-from ludus.core.errors import LudusError
+from ludus.core.errors import LudusError, filter_cascade_syntax_errors
 from ludus.core.tokens import token_pattern_for
 from ludus.lexer.scanner import tokenize, tokenize_with_recovery
 from ludus.parser.ast_nodes import (
@@ -84,16 +84,15 @@ def cmd_ast(file_path: Path) -> None:
 
 
 def cmd_check(file_path: Path) -> None:
-    """Ejecuta lexer y parser con recuperación de errores."""
+    """Ejecuta lexer y parser con recuperación de errores (reporta léxicos y sintácticos)."""
     source = _read_source(file_path)
     tokens, lexical_errors = tokenize_with_recovery(source)
-    if lexical_errors:
+    program, raw_syntax_errors = parse_with_recovery(tokens)
+    syntax_errors = filter_cascade_syntax_errors(lexical_errors, raw_syntax_errors)
+
+    if lexical_errors or syntax_errors or program is None:
         for lex_err in lexical_errors:
             print(f"Error léxico: {lex_err}", file=sys.stderr)
-        raise SystemExit(1)
-
-    program, syntax_errors = parse_with_recovery(tokens)
-    if syntax_errors or program is None:
         for err in syntax_errors:
             print(f"Error sintáctico: {err}", file=sys.stderr)
         raise SystemExit(1)

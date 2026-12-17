@@ -1,0 +1,24 @@
+// Ejemplo 1: Solo errores léxicos (L001, L002, L003, L004, L201 y L203)
+
+actor DemoLexico {
+    // Error L002: literal entero con cero a la izquierda
+    propiedad vidas : entero = 05;
+
+    // Error L003: número real sin dígitos decimales
+    propiedad gravedad : real = 9.;
+
+    // Error L004: palabras reservadas mal escritas ('propdad' y 'entreo')
+    propdad puntaje : entreo = 0;
+
+    // Error L203: carácter fuera del alfabeto Σ ('@')
+    propiedad bono : entero = @;
+
+    // Error L201: '!' aislado (debe usarse '!=')
+    regla al_iniciar {
+        si (!vidas) {
+            mover(1, 0);
+        }
+    }
+}
+
+/* Error L001: comentario de bloque sin cerrar antes de EOF
